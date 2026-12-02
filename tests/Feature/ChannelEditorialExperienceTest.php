@@ -6,6 +6,8 @@ namespace Tests\Feature;
 
 use AIArmada\Products\Models\Product;
 use App\Features\Catalog\Models\MediaProperty;
+use App\Features\Catalog\Models\MediaProfile;
+use App\Features\Catalog\Models\RateCardSection;
 use App\Features\Catalog\Support\ChannelEditorial;
 use App\Features\Catalog\Support\MediaBrandTheme;
 use App\Features\Catalog\Support\MediaDirectory;
@@ -140,6 +142,43 @@ class ChannelEditorialExperienceTest extends TestCase
         $this->get(route('media.channel', ['media-prima', 'fly-fm']))
             ->assertOk()->assertSee('Request current rates')
             ->assertDontSee(route('offers.show', 'omnia-content-terhangat-2026'), false);
+    }
+
+    public function test_private_group_channels_do_not_expose_rate_sections(): void
+    {
+        $product = $this->createMediaOffer();
+        $profile = MediaProfile::query()->where('product_id', $product->id)->firstOrFail();
+        $channel = MediaProperty::query()->create([
+            'name' => 'Public radio',
+            'slug' => 'public-radio',
+            'property_type' => 'channel',
+            'medium' => 'Radio',
+            'is_public' => true,
+        ]);
+        $group = MediaProperty::query()->create([
+            'name' => 'Private group',
+            'slug' => 'private-radio-group',
+            'property_type' => 'channel',
+            'medium' => 'Radio',
+            'is_public' => false,
+        ]);
+        $profile->channels()->attach([$channel->id, $group->id]);
+        $section = RateCardSection::query()->create([
+            'product_id' => $product->id,
+            'key' => 'radio-spot',
+            'title' => 'Radio spot rates',
+            'medium' => 'Radio',
+        ]);
+        $section->channels()->attach($group->id);
+
+        $this->assertSame([], RateCardPresenter::forChannel($channel->id));
+        $this->assertSame([], RateCardPresenter::forChannel($group->id));
+
+        $group->update(['is_public' => true]);
+        $this->assertSame([$section->id], array_column(RateCardPresenter::forChannel($channel->id), 'id'));
+
+        $channel->update(['is_public' => false]);
+        $this->assertSame([], RateCardPresenter::forChannel($channel->id));
     }
 
     public function test_draft_rate_sections_are_not_exposed_on_public_channel_pages(): void

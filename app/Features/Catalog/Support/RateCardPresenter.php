@@ -18,7 +18,7 @@ final class RateCardPresenter
     {
         $sections = RateCardSection::query()
             ->where('product_id', $productId)
-            ->with(['channels', 'entries', 'product.mediaProfile'])
+            ->with(['channels' => fn ($query) => $query->where('media_properties.is_public', true), 'entries', 'product.mediaProfile'])
             ->orderBy('sort_order')
             ->get();
 
@@ -30,18 +30,22 @@ final class RateCardPresenter
      */
     public static function forChannel(string $mediaPropertyId): array
     {
-        $property = MediaProperty::query()->find($mediaPropertyId);
+        $property = MediaProperty::query()->where('is_public', true)->find($mediaPropertyId);
+
+        if ($property === null) {
+            return [];
+        }
 
         $sections = RateCardSection::query()
             ->whereHas('channels', fn ($query) => $query->where('media_properties.id', $mediaPropertyId)->where('media_properties.is_public', true))
             ->whereHas('product', fn ($query) => $query->where('status', 'active'))
-            ->with(['channels', 'entries', 'product.mediaProfile'])
+            ->with(['channels' => fn ($query) => $query->where('media_properties.is_public', true), 'entries', 'product.mediaProfile'])
             ->orderBy('sort_order')
             ->get();
 
         $isGroupFallback = false;
 
-        if ($sections->isEmpty() && $property !== null) {
+        if ($sections->isEmpty()) {
             $sections = self::groupFallbackSections($property);
             $isGroupFallback = $sections->isNotEmpty();
         }
@@ -63,7 +67,7 @@ final class RateCardPresenter
      */
     private static function groupFallbackSections(MediaProperty $property): Collection
     {
-        $profiles = $property->decks()->with('channels')->get();
+        $profiles = $property->decks()->with(['channels' => fn ($query) => $query->where('media_properties.is_public', true)])->get();
         $productIds = $profiles->pluck('product_id')->filter()->unique()->all();
 
         if ($productIds === []) {
@@ -72,9 +76,9 @@ final class RateCardPresenter
 
         $sections = RateCardSection::query()
             ->whereIn('product_id', $productIds)
-            ->whereHas('channels', fn ($query) => $query->where('media_properties.slug', 'like', '%-group'))
+            ->whereHas('channels', fn ($query) => $query->where('media_properties.slug', 'like', '%-group')->where('media_properties.is_public', true))
             ->whereHas('product', fn ($query) => $query->where('status', 'active'))
-            ->with(['channels', 'entries', 'product.mediaProfile'])
+            ->with(['channels' => fn ($query) => $query->where('media_properties.is_public', true), 'entries', 'product.mediaProfile'])
             ->orderBy('sort_order')
             ->get();
 

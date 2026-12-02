@@ -68,7 +68,7 @@ class MediaProfile extends BaseModel
 
     public function rateCardNotes(): HasMany
     {
-        return $this->hasMany(RateCardNote::class);
+        return $this->hasMany(RateCardNote::class, 'product_id', 'product_id');
     }
 
     /**
@@ -85,7 +85,7 @@ class MediaProfile extends BaseModel
      */
     public function sections(): HasMany
     {
-        return $this->hasMany(RateCardSection::class, 'product_id')->orderBy('sort_order');
+        return $this->hasMany(RateCardSection::class, 'product_id', 'product_id')->orderBy('sort_order');
     }
 
     /**
@@ -93,7 +93,7 @@ class MediaProfile extends BaseModel
      */
     public function assets(): HasMany
     {
-        return $this->hasMany(RateCardAsset::class, 'product_id')->orderBy('sort_order');
+        return $this->hasMany(RateCardAsset::class, 'product_id', 'product_id')->orderBy('sort_order');
     }
 
     /**

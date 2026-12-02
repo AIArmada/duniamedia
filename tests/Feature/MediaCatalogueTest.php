@@ -9,6 +9,9 @@ use AIArmada\Products\Models\Product;
 use App\Features\Catalog\Api\PresentsMedia;
 use App\Features\Catalog\Api\ResolvesMediaProfiles;
 use App\Features\Catalog\Models\MediaProfile;
+use App\Features\Catalog\Models\RateCardAsset;
+use App\Features\Catalog\Models\RateCardNote;
+use App\Features\Catalog\Models\RateCardSection;
 use App\Features\Catalog\Models\MediaProperty;
 use App\Features\Catalog\Support\MediaDirectory;
 use App\Features\Identity\Api\ResolvesParties;
@@ -60,6 +63,26 @@ class MediaCatalogueTest extends TestCase
         $this->assertSame(0, $product->price);
         $this->assertSame('30s spot', $product->mediaProfile->unit_code);
         $this->assertSame('100.00', $product->mediaProfile->price_from);
+    }
+
+    public function test_media_profile_deck_relations_use_the_product_id(): void
+    {
+        $product = $this->createMediaOffer();
+        $other = $this->createMediaOffer();
+        $profile = MediaProfile::query()->where('product_id', $product->id)->firstOrFail();
+
+        $section = RateCardSection::query()->create(['product_id' => $product->id, 'key' => 'test', 'title' => 'Test section']);
+        $asset = RateCardAsset::query()->create(['product_id' => $product->id, 'path' => 'test.webp', 'alt' => 'Test asset']);
+        $note = RateCardNote::query()->create(['product_id' => $product->id, 'note' => 'Test note']);
+
+        RateCardSection::query()->create(['product_id' => $other->id, 'key' => 'test', 'title' => 'Unrelated section']);
+        RateCardAsset::query()->create(['product_id' => $other->id, 'path' => 'unrelated.webp', 'alt' => 'Unrelated asset']);
+        RateCardNote::query()->create(['product_id' => $other->id, 'note' => 'Unrelated note']);
+
+        $this->assertNotSame($profile->id, $product->id);
+        $this->assertSame([$section->id], $profile->sections()->get()->modelKeys());
+        $this->assertSame([$asset->id], $profile->assets()->get()->modelKeys());
+        $this->assertSame([$note->id], $profile->rateCardNotes()->get()->modelKeys());
     }
 
     public function test_directory_batches_owner_and_deck_lookups(): void
