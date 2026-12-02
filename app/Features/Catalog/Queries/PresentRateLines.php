@@ -24,15 +24,31 @@ final readonly class PresentRateLines implements PresentsRateLines
 
     public function preview(): array
     {
-        $views = [];
+        $ids = [];
 
         foreach (['TV & Broadcast', 'Radio', 'Outdoor', 'Digital', 'Print'] as $medium) {
-            $entry = $this->publicRates()
+            $id = $this->publicRates()
                 ->whereHas('rateSection.channels', fn (Builder $channel) => $channel->where('is_public', true)->where('medium', $medium))
                 ->where('price_rm', '>', 0)
                 ->orderBy('sort_order')
                 ->orderBy('id')
-                ->first();
+                ->toBase()
+                ->value('id');
+
+            if ($id !== null) {
+                $ids[] = $id;
+            }
+        }
+
+        if ($ids === []) {
+            return [];
+        }
+
+        $entries = $this->publicRates()->whereKey(array_values(array_unique($ids)))->get()->keyBy('id');
+        $views = [];
+
+        foreach ($ids as $id) {
+            $entry = $entries->get($id);
 
             if ($entry !== null && ($view = $this->present($entry)) !== null) {
                 $views[] = $view;

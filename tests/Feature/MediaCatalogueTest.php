@@ -106,6 +106,7 @@ class MediaCatalogueTest extends TestCase
 
         $this->assertSame([$second->id, $first->id, $third->id, $second->id], array_column($offers, 'id'));
         $this->assertSame(['Second seller', 'First seller', 'First seller', 'Second seller'], array_column($offers, 'sellerName'));
+        $this->assertSame($offers[0], $offers[3]);
         $this->assertCount(1, $partyQueries);
     }
 }

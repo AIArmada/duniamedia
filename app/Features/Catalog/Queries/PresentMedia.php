@@ -49,21 +49,20 @@ final readonly class PresentMedia implements PresentsMedia
         }
 
         $products = $this->baseQuery()
-            ->whereKey($ids)
-            ->get()
-            ->keyBy('id');
-
+            ->whereKey(array_values(array_unique($ids)))
+            ->get();
+        $views = collect($this->presentMany($products))->keyBy('id');
         $ordered = [];
 
         foreach ($ids as $id) {
-            $product = $products->get($id);
+            $view = $views->get($id);
 
-            if ($product !== null) {
-                $ordered[] = $product;
+            if ($view !== null) {
+                $ordered[] = $view;
             }
         }
 
-        return $this->presentMany($ordered);
+        return $ordered;
     }
 
     /**
