@@ -10,6 +10,7 @@ use App\Features\Clients\Models\Service;
 use App\Features\Clients\Support\ClientWork;
 use App\Features\Identity\Api\ResolvesParties;
 use Illuminate\Support\Collection;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
@@ -36,6 +37,7 @@ class WorkExplorer extends Component
     #[Url(except: 'all')]
     public string $client = 'all';
 
+    #[Locked]
     public int $limit = 9;
 
     public function updated(string $property): void
@@ -73,7 +75,7 @@ class WorkExplorer extends Component
 
         $query = Campaign::query()
             ->published()
-            ->with('service')
+            ->with('service:id,name')
             ->when($this->search !== '', function ($query) {
                 $search = '%'.trim($this->search).'%';
                 $clientIds = app(ResolvesParties::class)->searchIds($search);
@@ -97,9 +99,16 @@ class WorkExplorer extends Component
             ->when($this->service !== 'all', fn ($query) => $query->whereHas('service', fn ($service) => $service->where('name', $this->service)))
             ->when($this->medium !== 'all', fn ($query) => $query->where('medium', $this->medium))
             ->when($this->channel !== 'all', fn ($query) => $query->where('channel_label', $this->channel))
-            ->when($this->year !== 'all', fn ($query) => $query->whereYear('starts_on', (int) $this->year))
+            ->when($this->year !== 'all', function ($query) {
+                if (! preg_match('/^[1-9][0-9]{3}$/D', $this->year)) {
+                    return $query->whereIn('id', []);
+                }
+
+                return $query->whereBetween('starts_on', [$this->year.'-01-01', $this->year.'-12-31']);
+            })
             ->when($this->client !== 'all', fn ($query) => $query->whereIn('client_party_id', $activeClient === null ? [] : [$activeClient->id]))
-            ->orderByDesc('starts_on');
+            ->orderByDesc('starts_on')
+            ->orderBy('id');
 
         $total = $query->count();
         $records = $query->take($this->limit)->get();

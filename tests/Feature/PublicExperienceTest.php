@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Features\Advisor\EntryPoints\Livewire\MediaAdvisor;
 use App\Features\Catalog\EntryPoints\Livewire\MediaExplorer;
 use App\Features\Catalog\Support\MediaDirectory;
+use App\Features\Clients\EntryPoints\Livewire\WorkExplorer;
+use App\Features\Clients\Models\Campaign;
 use App\Features\Clients\Support\ClientWork;
 use App\Features\Creators\Api\ListsCreators;
 use App\Features\Creators\EntryPoints\Livewire\CreatorExplorer;
@@ -81,6 +83,35 @@ class PublicExperienceTest extends TestCase
         }
 
         $this->assertCount(1, $nameQueries);
+    }
+
+    public function test_work_explorer_filters_complete_calendar_years(): void
+    {
+        $party = Party::factory()->create(['display_name' => 'Archive Test Client']);
+
+        foreach (['2025-12-31', '2026-01-01', '2026-12-31', '2027-01-01'] as $date) {
+            Campaign::query()->create([
+                'client_party_id' => $party->id,
+                'advertiser_party_id' => $party->id,
+                'name' => 'Archive '.$date,
+                'campaign_code' => 'archive-'.$date,
+                'slug' => 'archive-'.$date,
+                'starts_on' => $date,
+                'published_at' => now(),
+            ]);
+        }
+
+        Livewire::test(WorkExplorer::class)
+            ->set('year', '2026')
+            ->assertViewHas('total', 2)
+            ->assertSee('Archive 2026-01-01')
+            ->assertSee('Archive 2026-12-31')
+            ->assertDontSee('Archive 2025-12-31')
+            ->assertDontSee('Archive 2027-01-01')
+            ->set('year', '2026-invalid')
+            ->assertViewHas('total', 0)
+            ->call('clearFilters')
+            ->assertViewHas('total', 4);
     }
 
     public function test_public_routes_render_the_redesigned_experience(): void
