@@ -118,6 +118,48 @@ class MediaCatalogueTest extends TestCase
         $this->assertSame([], RateCardPresenter::forProduct($product->id));
     }
 
+    public function test_group_rate_cards_load_entries_only_for_matching_sections(): void
+    {
+        $product = $this->createMediaOffer();
+        $profile = MediaProfile::query()->where('product_id', $product->id)->firstOrFail();
+        $channel = MediaProperty::query()->create([
+            'name' => 'Radio channel',
+            'slug' => 'test-radio',
+            'property_type' => 'channel',
+            'medium' => 'Radio',
+            'is_public' => true,
+        ]);
+        $group = MediaProperty::query()->create([
+            'name' => 'Media group',
+            'slug' => 'test-group',
+            'property_type' => 'channel',
+            'medium' => 'Digital',
+            'is_public' => true,
+        ]);
+        $profile->channels()->attach([$channel->id, $group->id]);
+        $radio = RateCardSection::query()->create(['product_id' => $product->id, 'key' => 'radio-spots', 'title' => 'Radio spots']);
+        $digital = RateCardSection::query()->create(['product_id' => $product->id, 'key' => 'website', 'title' => 'Website banners']);
+        $radio->channels()->attach($group->id);
+        $digital->channels()->attach($group->id);
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        try {
+            $sections = RateCardPresenter::forChannel($channel->id);
+            $entryQueries = array_values(array_filter(DB::getQueryLog(), fn (array $query): bool => str_contains($query['query'], 'rate_card_entries')));
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+
+        $this->assertSame(['radio-spots'], array_column($sections, 'key'));
+        $this->assertTrue($sections[0]['is_group_fallback']);
+        $this->assertCount(1, $entryQueries);
+        $this->assertContains($radio->id, $entryQueries[0]['bindings']);
+        $this->assertNotContains($digital->id, $entryQueries[0]['bindings']);
+    }
+
     public function test_media_profile_deck_relations_use_the_product_id(): void
     {
         $product = $this->createMediaOffer();

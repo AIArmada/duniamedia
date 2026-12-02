@@ -52,6 +52,10 @@ final class RateCardPresenter
         if ($sections->isEmpty()) {
             $sections = self::groupFallbackSections($property);
             $isGroupFallback = $sections->isNotEmpty();
+
+            if ($isGroupFallback) {
+                $sections->load(['channels' => fn ($query) => $query->where('media_properties.is_public', true), 'entries', 'product.mediaProfile']);
+            }
         }
 
         $presented = self::present($sections);
@@ -71,7 +75,7 @@ final class RateCardPresenter
      */
     private static function groupFallbackSections(MediaProperty $property): Collection
     {
-        $profiles = $property->decks()->with(['channels' => fn ($query) => $query->where('media_properties.is_public', true)])->get();
+        $profiles = $property->decks()->get();
         $productIds = $profiles->pluck('product_id')->filter()->unique()->all();
 
         if ($productIds === []) {
@@ -82,7 +86,6 @@ final class RateCardPresenter
             ->whereIn('product_id', $productIds)
             ->whereHas('channels', fn ($query) => $query->where('media_properties.slug', 'like', '%-group')->where('media_properties.is_public', true))
             ->whereHas('product', fn ($query) => $query->where('status', 'active'))
-            ->with(['channels' => fn ($query) => $query->where('media_properties.is_public', true), 'entries', 'product.mediaProfile'])
             ->orderBy('sort_order')
             ->orderBy('id')
             ->get();
@@ -111,6 +114,8 @@ final class RateCardPresenter
         if ($filtered->isNotEmpty()) {
             return $filtered->values();
         }
+
+        $profiles->load(['channels' => fn ($query) => $query->where('media_properties.is_public', true)]);
 
         $deckMediums = $profiles
             ->flatMap(fn (MediaProfile $profile) => $profile->channels->pluck('medium'))
