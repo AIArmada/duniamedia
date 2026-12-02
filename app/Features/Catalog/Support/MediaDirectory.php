@@ -375,7 +375,12 @@ class MediaDirectory
                 }
             })
             ->orderBy('name')
+            ->orderBy('id')
             ->get();
+
+        if ($offerings->isEmpty()) {
+            return collect();
+        }
 
         $profiles = MediaProfile::query()
             ->whereIn('product_id', $offerings->modelKeys())

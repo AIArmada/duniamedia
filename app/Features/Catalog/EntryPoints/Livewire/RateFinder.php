@@ -7,6 +7,7 @@ namespace App\Features\Catalog\EntryPoints\Livewire;
 use App\Features\Catalog\Models\MediaProfile;
 use App\Features\Catalog\Models\MediaProperty;
 use App\Features\Catalog\Models\RateCardEntry;
+use App\Features\Catalog\Models\RateCardSection;
 use App\Features\Identity\Api\ResolvesParties;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
@@ -160,7 +161,9 @@ class RateFinder extends Component
         $channels = MediaProperty::query()
             ->where('is_public', true)
             ->whereNotNull('medium')
+            ->whereHas('rateCardSections', fn (Builder $section) => $section->whereIn('rate_card_sections.id', $this->publicRates()->select('section_id')))
             ->orderBy('name')
+            ->orderBy('id')
             ->get(['id', 'slug', 'name', 'owner_party_id', 'medium']);
 
         $ownerIds = $channels->pluck('owner_party_id')->filter()->unique()->values()->all();
@@ -190,7 +193,13 @@ class RateFinder extends Component
             'ownerNames' => $ownerSummaries->map(fn ($party) => $party->displayName),
             'mediums' => $channels->pluck('medium')->filter()->unique()->sort()->values(),
             'units' => $this->publicRates()->whereNotNull('unit')->where('unit', '!=', '')->distinct()->orderBy('unit')->pluck('unit'),
-            'locations' => MediaProfile::query()->whereNotNull('location_label')->where('location_label', '!=', '')->distinct()->orderBy('location_label')->pluck('location_label'),
+            'locations' => MediaProfile::query()
+                ->whereIn('product_id', RateCardSection::query()->whereIn('id', $this->publicRates()->select('section_id'))->select('product_id'))
+                ->whereNotNull('location_label')
+                ->where('location_label', '!=', '')
+                ->distinct()
+                ->orderBy('location_label')
+                ->pluck('location_label'),
         ])->layout('layouts.app', [
             'pageTitle' => 'Media Rate Exchange | Dunia Media',
             'metaDescription' => 'Discover, compare and shortlist indicative advertising rates across Malaysian media.',

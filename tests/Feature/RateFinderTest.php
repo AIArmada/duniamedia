@@ -3,17 +3,19 @@
 namespace Tests\Feature;
 
 use App\Features\Catalog\EntryPoints\Livewire\RateFinder;
-use App\Features\Catalog\Models\RateCardEntry;
 use App\Features\Catalog\Models\MediaProperty;
+use App\Features\Catalog\Models\RateCardEntry;
 use App\Features\Catalog\Models\RateCardSection;
 use Database\Seeders\MediaCatalogueSeeder;
 use Database\Seeders\RateCardContentSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Tests\Concerns\CreatesMediaOffers;
 use Tests\TestCase;
 
 class RateFinderTest extends TestCase
 {
+    use CreatesMediaOffers;
     use RefreshDatabase;
 
     public function test_rate_finder_renders_seeded_rate_lines(): void
@@ -90,6 +92,52 @@ class RateFinderTest extends TestCase
         Livewire::test(RateFinder::class)
             ->call('toggleComparison', $entry->id)
             ->assertStatus(404);
+    }
+
+    public function test_rate_facets_only_include_publicly_listed_rate_inventory(): void
+    {
+        $product = $this->createMediaOffer([], ['location_label' => 'Public rate location']);
+        $this->createMediaOffer([], ['location_label' => 'Unlisted rate location']);
+        $this->createMediaOffer(['status' => 'draft'], ['location_label' => 'Draft rate location']);
+
+        $channel = MediaProperty::query()->create([
+            'name' => 'Public rate channel',
+            'slug' => 'public-rate-channel',
+            'property_type' => 'channel',
+            'medium' => 'Outdoor',
+            'is_public' => true,
+        ]);
+        $empty = MediaProperty::query()->create([
+            'name' => 'Empty rate channel',
+            'slug' => 'empty-rate-channel',
+            'property_type' => 'channel',
+            'medium' => 'Radio',
+            'is_public' => true,
+        ]);
+        $section = RateCardSection::query()->create([
+            'product_id' => $product->id,
+            'key' => 'facet-test',
+            'title' => 'Facet test',
+        ]);
+        $section->channels()->attach($channel->id);
+        RateCardEntry::query()->create([
+            'product_id' => $product->id,
+            'section_id' => $section->id,
+            'source_file' => 'test.pdf',
+            'item' => 'Facet test rate',
+            'price_rm' => 100,
+        ]);
+
+        Livewire::test(RateFinder::class)
+            ->assertViewHas('locations', fn ($locations): bool => $locations->all() === ['Public rate location'])
+            ->assertViewHas('channels', fn ($channels): bool => $channels->modelKeys() === [$channel->id])
+            ->assertViewHas('mediums', fn ($mediums): bool => $mediums->all() === ['Outdoor']);
+
+        $channel->update(['is_public' => false]);
+
+        Livewire::test(RateFinder::class)
+            ->assertViewHas('locations', fn ($locations): bool => $locations->isEmpty())
+            ->assertViewHas('channels', fn ($channels): bool => ! $channels->contains('id', $empty->id) && $channels->isEmpty());
     }
 
     public function test_rate_filters_use_catalogue_units_packages_and_budget(): void
