@@ -8,6 +8,8 @@ return new class extends Migration
 {
     public function up(): void
     {
+        $json = config('database.json_column_type', 'jsonb');
+
         Schema::create('media_groups', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('parent_id')->nullable()->index();
@@ -37,7 +39,7 @@ return new class extends Migration
             $table->timestampsTz();
         });
 
-        Schema::create('media_properties', function (Blueprint $table): void {
+        Schema::create('media_properties', function (Blueprint $table) use ($json): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('owner_party_id')->nullable()->index();
             $table->string('property_type');
@@ -49,6 +51,12 @@ return new class extends Migration
             $table->string('brand_mark')->nullable();
             $table->string('accent_color', 16)->nullable();
             $table->unsignedInteger('sort_order')->default(0);
+            $table->string('medium')->nullable()->index();
+            $table->string('category')->nullable()->index();
+            $table->text('audience')->nullable();
+            $table->{$json}('stats')->nullable();
+            $table->string('hero_path')->nullable();
+            $table->boolean('is_public')->default(true)->index();
             $table->timestampsTz();
         });
 

@@ -30,12 +30,10 @@ return new class extends Migration
             $table->decimal('price_from', 12, 2)->nullable();
             $table->foreignUuid('placement_id')->nullable()->index();
             $table->foreignUuid('inventory_window_id')->nullable()->index();
+            $table->string('validity')->nullable();
+            $table->{$json}('stats')->nullable();
+            $table->{$json}('highlights')->nullable();
             $table->timestampsTz();
         });
-    }
-
-    public function down(): void
-    {
-        Schema::dropIfExists('media_profiles');
     }
 };

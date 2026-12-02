@@ -21,6 +21,11 @@ return new class extends Migration
             $table->unsignedInteger('width')->default(0);
             $table->unsignedInteger('height')->default(0);
             $table->unsignedInteger('sort_order')->default(0);
+            $table->string('source_url')->nullable();
+            $table->string('source_label')->nullable();
+            $table->string('credit')->nullable();
+            $table->boolean('is_illustrative')->default(false);
+            $table->unsignedInteger('bytes')->default(0);
             $table->timestampsTz();
         });
 
@@ -32,11 +37,5 @@ return new class extends Migration
             $table->unsignedInteger('sort_order')->default(0);
             $table->timestampsTz();
         });
-    }
-
-    public function down(): void
-    {
-        Schema::dropIfExists('rate_card_blocks');
-        Schema::dropIfExists('rate_card_assets');
     }
 };

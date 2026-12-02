@@ -37,11 +37,4 @@ return new class extends Migration
             $table->unique(['media_profile_id', 'media_property_id'], 'media_profile_channel_unique');
         });
     }
-
-    public function down(): void
-    {
-        Schema::dropIfExists('media_profile_media_property');
-        Schema::dropIfExists('rate_card_section_media_property');
-        Schema::dropIfExists('rate_card_sections');
-    }
 };
