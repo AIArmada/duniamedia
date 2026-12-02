@@ -4,12 +4,27 @@ namespace Tests\Feature;
 
 use App\Features\Catalog\Models\Placement;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use PDO;
 use Tests\TestCase;
 
 class SchemaGuidelinesTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_suite_uses_the_expected_database_driver(): void
+    {
+        $expected = env('EXPECTED_DB_CONNECTION', 'sqlite');
+
+        $this->assertSame($expected, DB::connection()->getDriverName());
+        $this->assertSame($expected, DB::connection()->getPdo()->getAttribute(PDO::ATTR_DRIVER_NAME));
+
+        if ($expected === 'pgsql') {
+            $this->assertSame('duniamedia_test', DB::connection()->getDatabaseName());
+            $this->assertSame('duniamedia_test', DB::selectOne('select current_database() as name')->name);
+        }
+    }
 
     public function test_migrations_do_not_declare_database_constraints_or_soft_deletes(): void
     {

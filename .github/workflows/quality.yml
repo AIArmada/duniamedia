@@ -107,7 +107,9 @@ jobs:
         run: php artisan test --compact
 
       - name: PostgreSQL critical-path integration tests
-        run: php artisan test --compact --configuration=phpunit.postgresql.xml
+        env:
+          EXPECTED_DB_CONNECTION: pgsql
+        run: vendor/bin/pest --compact --configuration=phpunit.postgresql.xml
 
       - name: Frontend dependency security audit
         if: ${{ !cancelled() && steps.frontend-dependencies.outcome == 'success' }}
