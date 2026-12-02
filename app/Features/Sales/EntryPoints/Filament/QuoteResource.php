@@ -11,6 +11,7 @@ use App\Features\Sales\Actions\AcceptQuote;
 use App\Features\Sales\EntryPoints\Filament\QuoteResource\Pages;
 use App\Features\Sales\Models\Quote;
 use App\Shared\Filament\HasResourcePermissions;
+use App\Shared\Filament\PageRecordLabels;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
@@ -62,7 +63,7 @@ class QuoteResource extends Resource
     {
         return $table->columns([
             TextColumn::make('quote_number')->sortable()->searchable(),
-            TextColumn::make('buyer_name')->label('Buyer')->state(fn (Quote $record): ?string => $record->buyer_party_id === null ? null : app(ResolvesParties::class)->displayName($record->buyer_party_id)),
+            TextColumn::make('buyer_name')->label('Buyer')->state(PageRecordLabels::using('buyer_party_id', fn (string ...$ids): array => app(ResolvesParties::class)->displayNamesByIds(...$ids))),
             TextColumn::make('status')->sortable()->searchable(),
             TextColumn::make('price_visibility')->sortable(),
             TextColumn::make('valid_until')->sortable(),

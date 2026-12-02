@@ -9,6 +9,7 @@ use App\Features\Catalog\Models\MediaProperty;
 use App\Features\Identity\Api\ListsParties;
 use App\Features\Identity\Api\ResolvesParties;
 use App\Shared\Filament\HasResourcePermissions;
+use App\Shared\Filament\PageRecordLabels;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
@@ -54,7 +55,7 @@ class MediaPropertyResource extends Resource
     {
         return $table->columns([
             TextColumn::make('name')->sortable()->searchable(),
-            TextColumn::make('owner_name')->label('Owner')->state(fn (MediaProperty $record): ?string => $record->owner_party_id === null ? null : app(ResolvesParties::class)->displayName($record->owner_party_id)),
+            TextColumn::make('owner_name')->label('Owner')->state(PageRecordLabels::using('owner_party_id', fn (string ...$ids): array => app(ResolvesParties::class)->displayNamesByIds(...$ids))),
             TextColumn::make('property_type')->sortable()->searchable(),
             TextColumn::make('status')->sortable()->searchable(),
         ])->recordActions([EditAction::make()])->defaultSort('sort_order');

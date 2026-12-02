@@ -6,9 +6,11 @@ namespace App\Features\Sales\EntryPoints\Filament;
 
 use App\Features\Clients\Api\ListsCampaigns;
 use App\Features\Identity\Api\ListsParties;
+use App\Features\Identity\Api\ResolvesParties;
 use App\Features\Sales\EntryPoints\Filament\EnquiryResource\Pages;
 use App\Features\Sales\Models\Enquiry;
 use App\Shared\Filament\HasResourcePermissions;
+use App\Shared\Filament\PageRecordLabels;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\KeyValue;
@@ -59,7 +61,7 @@ class EnquiryResource extends Resource
     {
         return $table->columns([
             TextColumn::make('subject')->sortable()->searchable(),
-            TextColumn::make('requester_name')->label('Requester')->state(fn (Enquiry $record): string => $record->contactName()),
+            TextColumn::make('requester_name')->label('Requester')->state(PageRecordLabels::using('requester_party_id', fn (string ...$ids): array => app(ResolvesParties::class)->displayNamesByIds(...$ids), 'Unknown')),
             TextColumn::make('source')->sortable()->searchable(),
             TextColumn::make('status')->sortable()->searchable(),
             TextColumn::make('created_at')->sortable(),

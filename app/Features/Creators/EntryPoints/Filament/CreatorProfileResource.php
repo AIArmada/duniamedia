@@ -7,7 +7,9 @@ namespace App\Features\Creators\EntryPoints\Filament;
 use App\Features\Creators\EntryPoints\Filament\CreatorProfileResource\Pages;
 use App\Features\Creators\Models\CreatorProfile;
 use App\Features\Identity\Api\ListsParties;
+use App\Features\Identity\Api\ResolvesParties;
 use App\Shared\Filament\HasResourcePermissions;
+use App\Shared\Filament\PageRecordLabels;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
@@ -61,7 +63,7 @@ class CreatorProfileResource extends Resource
     public static function table(Table $table): Table
     {
         return $table->columns([
-            TextColumn::make('creator_party_id')->label('Creator')->formatStateUsing(fn ($state): string => $state === null ? '—' : (app(ListsParties::class)->options()[$state] ?? '—'))->searchable(),
+            TextColumn::make('creator_party_id')->label('Creator')->state(PageRecordLabels::using('creator_party_id', fn (string ...$ids): array => app(ResolvesParties::class)->displayNamesByIds(...$ids), '—'))->searchable(),
             TextColumn::make('social_platform')->sortable()->searchable(),
             TextColumn::make('primary_niche')->sortable()->searchable(),
             TextColumn::make('verification_status')->sortable()->searchable(),
