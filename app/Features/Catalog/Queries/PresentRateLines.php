@@ -78,6 +78,10 @@ final readonly class PresentRateLines implements PresentsRateLines
 
     public function search(string $query, int $limit = 6): array
     {
+        if ($limit <= 0) {
+            return [];
+        }
+
         $like = '%'.$query.'%';
 
         return $this->publicRates()

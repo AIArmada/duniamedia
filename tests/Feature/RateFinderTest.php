@@ -2,10 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Features\Catalog\Api\PresentsRateLines;
 use App\Features\Catalog\EntryPoints\Livewire\RateFinder;
+use App\Features\Catalog\Models\MediaProfile;
 use App\Features\Catalog\Models\MediaProperty;
 use App\Features\Catalog\Models\RateCardEntry;
 use App\Features\Catalog\Models\RateCardSection;
+use App\Features\Catalog\Persistence\WriteRateCardEntries;
 use Database\Seeders\MediaCatalogueSeeder;
 use Database\Seeders\RateCardContentSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -92,6 +95,50 @@ class RateFinderTest extends TestCase
         Livewire::test(RateFinder::class)
             ->call('toggleComparison', $entry->id)
             ->assertStatus(404);
+    }
+
+    public function test_rate_replacement_rejects_foreign_references_and_public_reads_exclude_mismatched_sections(): void
+    {
+        $product = $this->createMediaOffer();
+        $other = $this->createMediaOffer();
+        $profile = MediaProfile::query()->where('product_id', $other->id)->firstOrFail();
+        $section = RateCardSection::query()->create([
+            'product_id' => $other->id,
+            'key' => 'foreign-section',
+            'title' => 'Foreign section',
+        ]);
+        $channel = MediaProperty::query()->create([
+            'name' => 'Foreign channel',
+            'slug' => 'foreign-rate-channel',
+            'property_type' => 'channel',
+            'is_public' => true,
+        ]);
+        $section->channels()->attach($channel->id);
+
+        $existing = RateCardEntry::query()->create([
+            'product_id' => $product->id,
+            'source_file' => 'test.pdf',
+            'page' => 1,
+            'item' => 'Existing rate',
+            'price_rm' => 100,
+        ]);
+
+        foreach ([['section_id' => $section->id], ['media_profile_id' => $profile->id], ['section_id' => 'invalid']] as $reference) {
+            try {
+                app(WriteRateCardEntries::class)->replaceForProduct($product, [['product_id' => $product->id] + $reference]);
+                $this->fail('Invalid references must be rejected before replacement.');
+            } catch (\InvalidArgumentException $exception) {
+                $this->assertStringContainsString('Rate-card', $exception->getMessage());
+            }
+
+            $this->assertDatabaseHas('rate_card_entries', ['id' => $existing->id]);
+        }
+
+        $existing->update(['section_id' => $section->id]);
+
+        $this->assertFalse(RateCardEntry::query()->publiclyListed()->whereKey($existing->id)->exists());
+        $this->assertNull(app(PresentsRateLines::class)->find($existing->id));
+        $this->assertSame([], app(PresentsRateLines::class)->search('Existing rate', 0));
     }
 
     public function test_rate_facets_only_include_publicly_listed_rate_inventory(): void

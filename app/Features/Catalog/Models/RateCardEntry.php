@@ -57,6 +57,7 @@ class RateCardEntry extends BaseModel
     public function scopePubliclyListed(Builder $query): Builder
     {
         return $query->whereHas('rateSection', fn (Builder $section) => $section
+            ->whereColumn('rate_card_sections.product_id', 'rate_card_entries.product_id')
             ->where('key', '!=', RateCardSection::MEDIA_VALUE_KEY)
             ->whereHas('product', fn (Builder $product) => $product->where('status', 'active'))
             ->whereHas('channels', fn (Builder $channel) => $channel->where('is_public', true)));
