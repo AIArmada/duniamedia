@@ -102,6 +102,7 @@ class PublicExperienceTest extends TestCase
         }
 
         Livewire::test(WorkExplorer::class)
+            ->set('search', 'archive')
             ->set('year', '2026')
             ->assertViewHas('total', 2)
             ->assertSee('Archive 2026-01-01')
@@ -294,7 +295,7 @@ class PublicExperienceTest extends TestCase
             'slug' => 'searchable-creator',
         ]);
 
-        $this->get('/search?q=Searchable')
+        $this->get('/search?q=searchable')
             ->assertOk()
             ->assertSee('Searchable Billboard')
             ->assertSee('Searchable Creator');
@@ -313,6 +314,30 @@ class PublicExperienceTest extends TestCase
             ->assertSet('medium', 'all')
             ->assertSet('channel', 'all')
             ->assertSet('budget', 'any');
+    }
+
+    public function test_media_explorer_facets_exclude_unavailable_catalogue_products(): void
+    {
+        $publicOwner = Party::factory()->create(['display_name' => 'Public Facet Owner']);
+        $draftOwner = Party::factory()->create(['display_name' => 'Draft Facet Owner']);
+        $this->createMediaOffer(['name' => 'Public Facet Product'], [
+            'media_owner_party_id' => $publicOwner->id,
+            'channel_label' => 'Public Facet Channel',
+            'location_label' => 'Public Facet Location',
+        ]);
+        $this->createMediaOffer(['name' => 'Draft Facet Product', 'status' => 'draft'], [
+            'media_owner_party_id' => $draftOwner->id,
+            'channel_label' => 'Draft Facet Channel',
+            'location_label' => 'Draft Facet Location',
+        ]);
+
+        Livewire::test(MediaExplorer::class)
+            ->assertSee('Public Facet Channel')
+            ->assertSee('Public Facet Location')
+            ->assertSee('Public Facet Owner')
+            ->assertDontSee('Draft Facet Channel')
+            ->assertDontSee('Draft Facet Location')
+            ->assertDontSee('Draft Facet Owner');
     }
 
     public function test_media_explorer_filters_by_platform_and_media_owner(): void
@@ -346,7 +371,7 @@ class PublicExperienceTest extends TestCase
             ->assertSee('Indicative from RM 1,200')
             ->assertSee('Featured')
             ->assertDontSee('Unowned Billboard')
-            ->set('search', 'Test Billboard Channel')
+            ->set('search', 'test billboard channel')
             ->assertSee('Owner Billboard')
             ->set('location', 'Test Billboard Location')
             ->assertSee('Owner Billboard')

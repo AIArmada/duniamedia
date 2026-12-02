@@ -114,16 +114,16 @@ class MediaExplorer extends Component
                 $matchingProfiles = MediaProfile::query()
                     ->select('product_id')
                     ->where(fn ($profile) => $profile
-                        ->where('channel_label', 'like', $search)
-                        ->orWhere('audience_label', 'like', $search)
-                        ->orWhere('location_label', 'like', $search)
+                        ->whereLike('channel_label', $search)
+                        ->orWhereLike('audience_label', $search)
+                        ->orWhereLike('location_label', $search)
                         ->orWhereIn('media_owner_party_id', $ownerIds)
-                        ->orWhereHas('placement.formats', fn ($format) => $format->where('name', 'like', $search)));
+                        ->orWhereHas('placement.formats', fn ($format) => $format->whereLike('name', $search)));
 
                 return $query->where(fn ($sub) => $sub
-                    ->where('name', 'like', $search)
-                    ->orWhere('short_description', 'like', $search)
-                    ->orWhere('description', 'like', $search)
+                    ->whereLike('name', $search)
+                    ->orWhereLike('short_description', $search)
+                    ->orWhereLike('description', $search)
                     ->orWhereIn('id', $matchingProfiles));
             });
 
@@ -135,19 +135,26 @@ class MediaExplorer extends Component
             $query->orderByDesc('is_featured')->latest('published_at');
         }
 
-        $channels = MediaProfile::query()
+        $query->orderBy('id');
+
+        $activeProfiles = MediaProfile::query()->whereIn('product_id', Product::query()
+            ->where('status', 'active')
+            ->where('slug', 'not like', 'demo-creator-%')
+            ->select('id'));
+
+        $channels = (clone $activeProfiles)
             ->whereNotNull('channel_label')
             ->distinct()
             ->orderBy('channel_label')
             ->pluck('channel_label');
 
-        $locations = MediaProfile::query()
+        $locations = (clone $activeProfiles)
             ->whereNotNull('location_label')
             ->distinct()
             ->orderBy('location_label')
             ->pluck('location_label');
 
-        $ownerIds = MediaProfile::query()
+        $ownerIds = (clone $activeProfiles)
             ->whereNotNull('media_owner_party_id')
             ->distinct()
             ->pluck('media_owner_party_id')

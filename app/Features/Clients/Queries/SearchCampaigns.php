@@ -27,13 +27,14 @@ final readonly class SearchCampaigns implements ListsCampaigns
         return Campaign::query()
             ->published()
             ->where(function ($sub) use ($like, $clientIds): void {
-                $sub->where('name', 'like', $like)
-                    ->orWhere('summary', 'like', $like)
-                    ->orWhere('medium', 'like', $like)
-                    ->orWhere('channel_label', 'like', $like)
+                $sub->whereLike('name', $like)
+                    ->orWhereLike('summary', $like)
+                    ->orWhereLike('medium', $like)
+                    ->orWhereLike('channel_label', $like)
                     ->when($clientIds !== [], fn ($clientQuery) => $clientQuery->orWhereIn('client_party_id', $clientIds));
             })
             ->orderByDesc('starts_on')
+            ->orderBy('id')
             ->limit($limit)
             ->get()
             ->map(fn (Campaign $campaign): array => [
@@ -60,6 +61,7 @@ final readonly class SearchCampaigns implements ListsCampaigns
         $campaigns = Campaign::query()
             ->published()
             ->orderByDesc('starts_on')
+            ->orderBy('id')
             ->limit($limit)
             ->get();
 

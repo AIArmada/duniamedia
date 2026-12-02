@@ -24,14 +24,16 @@ final readonly class SearchCreators implements ListsCreators
         $profiles = CreatorProfile::query()
             ->publiclyListed()
             ->where(function ($sub) use ($like, $partyIds): void {
-                $sub->where('bio', 'like', $like)
-                    ->orWhere('primary_niche', 'like', $like)
-                    ->orWhere('social_platform', 'like', $like)
-                    ->orWhere('handle', 'like', $like)
-                    ->orWhere('slug', 'like', $like)
+                $sub->whereLike('bio', $like)
+                    ->orWhereLike('primary_niche', $like)
+                    ->orWhereLike('social_platform', $like)
+                    ->orWhereLike('handle', $like)
+                    ->orWhereLike('slug', $like)
                     ->orWhereIn('creator_party_id', $partyIds);
             })
             ->orderByDesc('is_featured')
+            ->orderBy('slug')
+            ->orderBy('id')
             ->limit($limit)
             ->with('media')
             ->get();

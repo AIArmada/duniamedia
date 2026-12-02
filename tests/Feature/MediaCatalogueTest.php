@@ -181,6 +181,17 @@ class MediaCatalogueTest extends TestCase
         $this->assertArrayNotHasKey($missing->id, $details);
     }
 
+    public function test_catalogue_search_is_case_insensitive_and_excludes_inactive_products(): void
+    {
+        $first = $this->createMediaOffer(['name' => 'Mixed Case Billboard']);
+        $second = $this->createMediaOffer(['name' => 'Another offer'], ['channel_label' => 'Mixed Case Radio']);
+        $this->createMediaOffer(['name' => 'Mixed Case Draft', 'status' => 'draft']);
+
+        $offers = app(PresentsMedia::class)->search('mixed case', 10);
+
+        $this->assertEqualsCanonicalizing([$first->id, $second->id], array_column($offers, 'id'));
+    }
+
     public function test_catalogue_batches_seller_lookups_and_preserves_requested_order(): void
     {
         $firstSeller = Party::factory()->create(['display_name' => 'First seller']);

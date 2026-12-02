@@ -111,13 +111,13 @@ final readonly class PresentMedia implements PresentsMedia
 
         $products = $this->baseQuery()
             ->where(function (Builder $sub) use ($like): void {
-                $sub->where('name', 'like', $like)
-                    ->orWhere('short_description', 'like', $like)
-                    ->orWhere('description', 'like', $like)
+                $sub->whereLike('name', $like)
+                    ->orWhereLike('short_description', $like)
+                    ->orWhereLike('description', $like)
                     ->orWhereIn('id', MediaProfile::query()->select('product_id')->where(fn (Builder $profile) => $profile
-                        ->where('channel_label', 'like', $like)
-                        ->orWhere('location_label', 'like', $like)
-                        ->orWhere('audience_label', 'like', $like)
+                        ->whereLike('channel_label', $like)
+                        ->orWhereLike('location_label', $like)
+                        ->orWhereLike('audience_label', $like)
                         ->orWhereIn('media_owner_party_id', $this->parties->searchIds($like))));
             })
             ->latest('published_at')

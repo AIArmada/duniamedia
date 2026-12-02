@@ -81,10 +81,10 @@ class WorkExplorer extends Component
                 $clientIds = app(ResolvesParties::class)->searchIds($search);
 
                 $query->where(function ($sub) use ($search, $clientIds) {
-                    $sub->where('name', 'like', $search)
-                        ->orWhere('summary', 'like', $search)
-                        ->orWhere('medium', 'like', $search)
-                        ->orWhere('channel_label', 'like', $search)
+                    $sub->whereLike('name', $search)
+                        ->orWhereLike('summary', $search)
+                        ->orWhereLike('medium', $search)
+                        ->orWhereLike('channel_label', $search)
                         ->when($clientIds !== [], fn ($clientQuery) => $clientQuery->orWhereIn('client_party_id', $clientIds));
                 });
             })

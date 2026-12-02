@@ -82,12 +82,12 @@ final readonly class PresentRateLines implements PresentsRateLines
         $like = '%'.$query.'%';
 
         return $this->publicRates()
-            ->where(fn (Builder $match) => $match->where('item', 'like', $like)
-                ->orWhere('unit', 'like', $like)
+            ->where(fn (Builder $match) => $match->whereLike('item', $like)
+                ->orWhereLike('unit', $like)
                 ->orWhereHas('rateSection', fn (Builder $section) => $section
-                    ->where('title', 'like', $like)
-                    ->orWhereHas('product', fn (Builder $product) => $product->where('name', 'like', $like))
-                    ->orWhereHas('channels', fn (Builder $channel) => $channel->where('is_public', true)->where('name', 'like', $like))))
+                    ->whereLike('title', $like)
+                    ->orWhereHas('product', fn (Builder $product) => $product->whereLike('name', $like))
+                    ->orWhereHas('channels', fn (Builder $channel) => $channel->where('is_public', true)->whereLike('name', $like))))
             ->orderBy('sort_order')
             ->orderBy('id')
             ->limit($limit)
