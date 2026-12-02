@@ -97,11 +97,13 @@ final readonly class AcceptQuote
             ]);
 
             foreach ($quote->lines as $line) {
+                $profile = $line->product_id === null ? [] : ($profiles[$line->product_id] ?? []);
+
                 BookingLine::query()->create([
                     'booking_id' => $booking->id,
                     'product_id' => $line->product_id,
-                    'placement_id' => $profiles[$line->product_id]['placement_id'] ?? null,
-                    'inventory_window_id' => $profiles[$line->product_id]['inventory_window_id'] ?? null,
+                    'placement_id' => $profile['placement_id'] ?? null,
+                    'inventory_window_id' => $profile['inventory_window_id'] ?? null,
                     'quantity' => $line->quantity,
                     'unit_price' => $line->unit_price,
                 ]);
@@ -126,7 +128,7 @@ final readonly class AcceptQuote
         $pools = [];
 
         foreach ($quote->lines as $line) {
-            $windowId = $profiles[$line->product_id]['inventory_window_id'] ?? null;
+            $windowId = $line->product_id === null ? null : ($profiles[$line->product_id]['inventory_window_id'] ?? null);
 
             if ($windowId === null) {
                 continue;
