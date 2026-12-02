@@ -22,6 +22,8 @@ use App\Features\Sales\Actions\RecordOrderPayment;
 use App\Features\Sales\Models\Booking;
 use App\Features\Sales\Models\Quote;
 use App\Features\Sales\Models\QuoteLine;
+use App\Features\Sales\Persistence\WriteBookingLines;
+use App\Features\Sales\Persistence\WriteBookings;
 use App\Features\Sales\Persistence\WriteQuoteLines;
 use App\Features\Sales\Persistence\WriteQuotes;
 use Database\Seeders\TaxSeeder;
@@ -337,6 +339,46 @@ class OrderFlowTest extends TestCase
         $this->assertDatabaseHas('quotes', ['id' => $quote->id, 'order_id' => $order->id, 'status' => 'accepted']);
         $this->assertDatabaseHas('quote_lines', ['id' => $line->id, 'unit_price' => 100]);
         $this->assertDatabaseCount('quote_lines', 1);
+    }
+
+    public function test_order_linked_bookings_protect_financial_and_capacity_details(): void
+    {
+        $this->seed(TaxSeeder::class);
+        $seller = Party::factory()->create(['status' => 'active']);
+        PartyRole::query()->create(['party_id' => $seller->id, 'role_code' => 'seller']);
+        $quote = Quote::factory()->create(['seller_party_id' => $seller->id]);
+        QuoteLine::factory()->create(['quote_id' => $quote->id, 'unit_price' => 100, 'line_total' => 100]);
+        $order = app(AcceptQuote::class)->execute($quote->id, $seller->id);
+        $booking = Booking::query()->where('order_id', $order->id)->firstOrFail();
+        $line = $booking->lines()->firstOrFail();
+
+        $mutations = [
+            fn () => app(WriteBookings::class)->update($booking, ['net_amount' => 1]),
+            fn () => app(WriteBookings::class)->update($booking, ['order_id' => null]),
+            fn () => app(WriteBookings::class)->upsert(['id' => $booking->id], ['currency_code' => 'USD']),
+            fn () => app(WriteBookings::class)->create(['order_id' => $order->id]),
+            fn () => app(WriteBookings::class)->delete($booking),
+            fn () => app(WriteBookingLines::class)->update($line, ['quantity' => 2]),
+            fn () => app(WriteBookingLines::class)->upsert(['id' => $line->id], ['unit_price' => 1]),
+            fn () => app(WriteBookingLines::class)->create(['booking_id' => $booking->id]),
+            fn () => app(WriteBookingLines::class)->delete($line),
+        ];
+
+        foreach ($mutations as $mutation) {
+            try {
+                $mutation();
+                $this->fail('Order-linked booking details must not be changed.');
+            } catch (\RuntimeException $exception) {
+                $this->assertStringContainsString('booking', strtolower($exception->getMessage()));
+            }
+        }
+
+        $this->assertDatabaseCount('bookings', 1);
+        $this->assertDatabaseCount('booking_lines', 1);
+        $this->assertDatabaseHas('bookings', ['id' => $booking->id, 'order_id' => $order->id, 'currency_code' => 'MYR', 'net_amount' => 100]);
+        $this->assertDatabaseHas('booking_lines', ['id' => $line->id, 'quantity' => 1, 'unit_price' => 100]);
+        $updated = app(WriteBookings::class)->update($booking, ['status' => 'confirmed']);
+        $this->assertSame('confirmed', $updated->status);
     }
 
     public function test_quote_acceptance_rejects_unsupported_currencies_before_order_creation(): void

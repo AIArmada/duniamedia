@@ -6,6 +6,8 @@ namespace App\Features\Sales\Persistence;
 
 use App\Features\Sales\Models\Booking;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 final readonly class WriteBookings
 {
@@ -14,6 +16,10 @@ final readonly class WriteBookings
      */
     public function create(array $attributes): Booking
     {
+        if (($attributes['order_id'] ?? null) !== null) {
+            throw new RuntimeException('Order-linked bookings must be created through quote acceptance.');
+        }
+
         return Booking::query()->create($attributes);
     }
 
@@ -22,10 +28,11 @@ final readonly class WriteBookings
      */
     public function update(Model $record, array $attributes): Booking
     {
-        $record->fill($attributes);
-        $record->save();
+        return $record->getConnection()->transaction(function () use ($record, $attributes): Booking {
+            $booking = Booking::query()->whereKey($record->getKey())->lockForUpdate()->firstOrFail();
 
-        return $record;
+            return $this->updateLockedBooking($booking, $attributes);
+        });
     }
 
     /**
@@ -34,11 +41,43 @@ final readonly class WriteBookings
      */
     public function upsert(array $keys, array $attributes): Booking
     {
-        return Booking::query()->updateOrCreate($keys, $attributes);
+        return DB::transaction(function () use ($keys, $attributes): Booking {
+            $booking = Booking::query()->where($keys)->lockForUpdate()->first();
+
+            return $booking === null
+                ? $this->create(array_merge($keys, $attributes))
+                : $this->updateLockedBooking($booking, $attributes);
+        });
     }
 
     public function delete(Model $record): void
     {
-        $record->delete();
+        $record->getConnection()->transaction(function () use ($record): void {
+            $booking = Booking::query()->whereKey($record->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($booking->order_id !== null || $booking->lines()->exists()) {
+                throw new RuntimeException('An order-linked booking or booking with lines cannot be deleted.');
+            }
+
+            $booking->delete();
+        });
+    }
+
+    /** @param array<string, mixed> $attributes */
+    private function updateLockedBooking(Booking $booking, array $attributes): Booking
+    {
+        $hasOrder = $booking->order_id !== null;
+        $booking->fill($attributes);
+
+        if ($booking->isDirty('order_id') || ($hasOrder && $booking->isDirty([
+            'quote_id', 'campaign_id', 'buyer_party_id', 'seller_party_id',
+            'booking_number', 'currency_code', 'net_amount', 'booked_at',
+        ]))) {
+            throw new RuntimeException('Order-linked booking details cannot be changed independently of the order.');
+        }
+
+        $booking->save();
+
+        return $booking;
     }
 }

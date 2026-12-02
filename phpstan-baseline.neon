@@ -329,18 +329,6 @@ parameters:
 			path: app/Features/Sales/Models/Quote.php
 
 		-
-			message: '#^Method App\\Features\\Sales\\Persistence\\WriteBookingLines\:\:update\(\) should return App\\Features\\Sales\\Models\\BookingLine but returns Illuminate\\Database\\Eloquent\\Model\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Features/Sales/Persistence/WriteBookingLines.php
-
-		-
-			message: '#^Method App\\Features\\Sales\\Persistence\\WriteBookings\:\:update\(\) should return App\\Features\\Sales\\Models\\Booking but returns Illuminate\\Database\\Eloquent\\Model\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Features/Sales/Persistence/WriteBookings.php
-
-		-
 			message: '#^Method App\\Features\\Sales\\Persistence\\WriteEnquiries\:\:update\(\) should return App\\Features\\Sales\\Models\\Enquiry but returns Illuminate\\Database\\Eloquent\\Model\.$#'
 			identifier: return.type
 			count: 1
