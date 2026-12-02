@@ -90,6 +90,10 @@ final class RateCardPresenter
             ->orderBy('id')
             ->get();
 
+        if ($sections->isEmpty()) {
+            return $sections;
+        }
+
         $keywords = match ($property->medium) {
             'Radio', 'Podcast' => ['radio', 'audio', 'ros', 'jingle', 'live read', 'station'],
             'TV & Broadcast' => ['tv', 'spot', 'zone', 'programme', 'sponsor', 'talkshow', 'news', 'filmlet', 'slide', 'capsule', 'crawler', 'clockface', 'on-ground', 'production'],

@@ -208,6 +208,10 @@ class MediaDirectoryController extends Controller
 
     private function visualAssets(Collection $rateCards): array
     {
+        if ($rateCards->isEmpty()) {
+            return [];
+        }
+
         return RateCardAsset::query()
             ->whereIn('product_id', $rateCards->map(fn ($offer) => $offer->product->id)->all())
             ->publiclyVisible()

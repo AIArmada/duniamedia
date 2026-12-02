@@ -216,6 +216,7 @@ class MediaCatalogueTest extends TestCase
         $this->assertEquals(['media-prima' => $owner->id, 'astro' => $other->id], $ids);
         $this->assertCount(1, $ownerQueries);
         $this->assertCount(1, $mediaQueries);
+        $this->assertNotContains($inactive->id, array_values($mediaQueries)[0]['bindings']);
     }
 
     public function test_booking_profile_details_use_one_query_and_ignore_missing_profiles(): void
