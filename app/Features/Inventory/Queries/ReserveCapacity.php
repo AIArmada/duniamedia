@@ -71,9 +71,17 @@ final readonly class ReserveCapacity implements ReservesCapacity
 
     public function commitIfHeld(string $reference, string $orderId): void
     {
-        if (in_array($this->state($reference), ['held', 'committed'], true)) {
-            $this->reservations->commit($reference, $orderId);
+        $state = $this->state($reference);
+
+        if ($state === 'not_found') {
+            return;
         }
+
+        if (! in_array($state, ['held', 'committed'], true)) {
+            throw new RuntimeException('Order capacity is no longer available for commitment.');
+        }
+
+        $this->reservations->commit($reference, $orderId);
     }
 
     public function state(string $reference): string

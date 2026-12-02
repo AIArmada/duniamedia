@@ -27,7 +27,7 @@ interface ReservesCapacity
 
     /**
      * Commit a held reservation to the given order, or leave it untouched when
-     * the reference was never held.
+     * the reference was never held. Reject expired or released reservations.
      */
     public function commitIfHeld(string $reference, string $orderId): void;
 

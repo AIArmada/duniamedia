@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use AIArmada\Inventory\Contracts\ScopedCapacityReservationServiceInterface;
+use AIArmada\Inventory\Data\ScopedCapacityLine;
 use AIArmada\Orders\Contracts\OrderFulfillment;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Pricing\Models\Price;
@@ -270,6 +271,46 @@ class OrderFlowTest extends TestCase
 
         $this->assertDatabaseCount('orders', 0);
         $this->assertDatabaseCount('bookings', 0);
+    }
+
+    public function test_settling_payment_rejects_an_expired_capacity_hold(): void
+    {
+        $this->seed(TaxSeeder::class);
+
+        $seller = Party::factory()->create(['status' => 'active']);
+        PartyRole::query()->create([
+            'party_id' => $seller->id,
+            'role_code' => 'seller',
+            'valid_from' => now()->toDateString(),
+        ]);
+
+        $quote = Quote::factory()->create(['seller_party_id' => $seller->id]);
+        QuoteLine::factory()->create([
+            'quote_id' => $quote->id,
+            'unit_price' => 100,
+            'line_total' => 100,
+        ]);
+
+        $order = app(AcceptQuote::class)->execute($quote->id, $seller->id);
+        $service = app(ScopedCapacityReservationServiceInterface::class);
+        $reference = 'order:'.$order->order_number;
+        $service->setCapacity('placement:expiry-test', 'window:expiry-test', 1);
+        $service->reserve($reference, [new ScopedCapacityLine('placement:expiry-test', 'window:expiry-test', 1)], 60);
+
+        $this->travel(61)->seconds();
+
+        try {
+            app(RecordOrderPayment::class)->execute($order, $order->grand_total, 'manual', 'EXPIRED-HOLD');
+            $this->fail('An expired hold must not be silently ignored.');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('Order capacity is no longer available for commitment.', $exception->getMessage());
+        }
+
+        $this->assertSame(0, $order->fresh()->getTotalPaid());
+        $this->assertSame(0, $order->payments()->count());
+        $this->assertSame('expired', $service->find($reference)->state);
+        $this->assertSame(1, $service->available('placement:expiry-test', 'window:expiry-test'));
+        $this->travelBack();
     }
 
     public function test_cancelling_an_uncommitted_order_releases_the_held_capacity(): void
