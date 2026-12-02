@@ -122,6 +122,32 @@ class PricingAndCapacityTest extends TestCase
         $this->assertEqualsCanonicalizing(['0.87', '0.14'], $quote->lines->pluck('line_total')->all());
     }
 
+    public function test_quote_request_persists_ungrouped_decimal_amounts(): void
+    {
+        $seller = Party::factory()->create();
+        $product = $this->createMediaOffer();
+        $reference = app(RequestQuote::class)->handle(
+            buyer: ['name' => 'Money Buyer'],
+            sellerPartyId: $seller->id,
+            subject: 'Decimal amount',
+            brief: null,
+            lines: [[
+                'product_id' => $product->id,
+                'name' => 'Media',
+                'unit_code' => 'spot',
+                'unit_price_minor' => 123456,
+                'quantity' => 3,
+                'rate_entry_id' => null,
+            ]],
+        );
+
+        $quote = Quote::query()->where('quote_number', $reference)->firstOrFail();
+        $this->assertSame('3703.68', $quote->subtotal_amount);
+        $line = $quote->lines()->firstOrFail();
+        $this->assertSame('1234.56', $line->unit_price);
+        $this->assertSame('3703.68', $line->line_total);
+    }
+
     public function test_quote_request_batches_media_and_addon_lines(): void
     {
         $seller = Party::factory()->create();

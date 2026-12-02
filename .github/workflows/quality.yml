@@ -48,7 +48,11 @@ jobs:
           persist-credentials: false
 
       - name: Checkout Commerce packages
-        run: git clone --depth 1 --single-branch --branch main https://github.com/AIArmada/commerce.git ../commerce
+        run: |
+          git clone --depth 1 --single-branch --branch main https://github.com/AIArmada/commerce.git ../commerce
+          commerce_sha=$(git -C ../commerce rev-parse HEAD)
+          echo "Commerce revision: $commerce_sha"
+          echo "Commerce revision: `$commerce_sha`" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Set up PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0

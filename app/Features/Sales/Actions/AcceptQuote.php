@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Sales\Actions;
 
-use AIArmada\Cart\Support\CartMoney;
+use AIArmada\CommerceSupport\Support\MoneyNormalizer;
 use AIArmada\Orders\Features\Lifecycle\Actions\CreateOrder;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Tax\Contracts\TaxCalculatorInterface;
@@ -66,7 +66,7 @@ final readonly class AcceptQuote
                     throw new RuntimeException('Quote quantity exceeds the supported integer range.');
                 }
 
-                $unitPrice = CartMoney::minorFromDecimal((string) $line->unit_price, 'MYR');
+                $unitPrice = MoneyNormalizer::fromDecimal((string) $line->unit_price);
 
                 if ($unitPrice < 0) {
                     throw new RuntimeException('Quote line prices cannot be negative.');
@@ -125,7 +125,7 @@ final readonly class AcceptQuote
                 'status' => 'pending',
                 'currency_code' => $quote->currency_code ?: 'MYR',
                 'booked_at' => now(),
-                'net_amount' => sprintf('%d.%02d', intdiv($subtotal, 100), $subtotal % 100),
+                'net_amount' => MoneyNormalizer::toDecimalString($subtotal),
             ]);
 
             $records = [];

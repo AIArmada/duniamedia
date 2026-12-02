@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Sales\Actions;
 
+use AIArmada\CommerceSupport\Support\MoneyNormalizer;
 use App\Features\Identity\Api\ManagesParties;
 use App\Features\Sales\Models\Enquiry;
 use App\Features\Sales\Models\Quote;
@@ -51,8 +52,8 @@ final readonly class RequestQuote
             $subtotal += $total;
             $allPublic = $allPublic && $minor > 0;
             $amounts[$index] = [
-                'unit_price' => sprintf('%d.%02d', intdiv($minor, 100), $minor % 100),
-                'line_total' => sprintf('%d.%02d', intdiv($total, 100), $total % 100),
+                'unit_price' => MoneyNormalizer::toDecimalString($minor),
+                'line_total' => MoneyNormalizer::toDecimalString($total),
             ];
         }
 
@@ -81,7 +82,7 @@ final readonly class RequestQuote
                 'price_visibility' => 'private',
                 'notes' => 'Indicative only; subject to media-owner confirmation.',
                 'valid_until' => now()->addDays(14)->toDateString(),
-                'subtotal_amount' => $allPublic ? sprintf('%d.%02d', intdiv($subtotal, 100), $subtotal % 100) : '0.00',
+                'subtotal_amount' => $allPublic ? MoneyNormalizer::toDecimalString($subtotal) : '0.00',
             ]);
 
             $records = [];
