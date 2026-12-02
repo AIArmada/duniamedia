@@ -72,6 +72,7 @@ jobs:
         run: composer install --prefer-dist --no-interaction --no-progress
 
       - name: Install frontend dependencies
+        id: frontend-dependencies
         run: npm ci --ignore-scripts
 
       - name: Build frontend assets
@@ -90,3 +91,7 @@ jobs:
 
       - name: Tests
         run: php artisan test --compact
+
+      - name: Frontend dependency security audit
+        if: ${{ !cancelled() && steps.frontend-dependencies.outcome == 'success' }}
+        run: npm audit --audit-level=high

@@ -104,7 +104,9 @@ class WorkExplorer extends Component
                     return $query->whereIn('id', []);
                 }
 
-                return $query->whereBetween('starts_on', [$this->year.'-01-01', $this->year.'-12-31']);
+                return $query
+                    ->where('starts_on', '>=', $this->year.'-01-01')
+                    ->where('starts_on', '<=', $this->year.'-12-31 23:59:59.999999');
             })
             ->when($this->client !== 'all', fn ($query) => $query->whereIn('client_party_id', $activeClient === null ? [] : [$activeClient->id]))
             ->orderByDesc('starts_on')
