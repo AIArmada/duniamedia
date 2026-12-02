@@ -10,6 +10,7 @@ use AIArmada\Pricing\Models\Price;
 use AIArmada\Pricing\Models\PriceList;
 use App\Features\Catalog\Api\PresentsMedia;
 use App\Features\Catalog\Api\PricesMedia;
+use App\Features\Catalog\Api\ResolvesMediaProfiles;
 use App\Features\Catalog\Models\MediaProperty;
 use App\Features\Catalog\Models\Placement;
 use App\Features\Catalog\Support\CataloguePricing;
@@ -104,6 +105,41 @@ class PricingAndCapacityTest extends TestCase
         $this->assertSame(['unit_code' => 'spot', 'publicly_priced' => true], $details[$fixed->id]);
         $this->assertSame(['unit_code' => 'month', 'publicly_priced' => false], $details[$request->id]);
         $this->assertCount(2, $details);
+    }
+
+    public function test_pricing_and_profile_reads_reject_invalid_identifiers_without_queries(): void
+    {
+        $pricing = app(PricesMedia::class);
+        $profiles = app(ResolvesMediaProfiles::class);
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        try {
+            $this->assertSame(0, $pricing->unitPriceMinor('invalid'));
+            $this->assertFalse($pricing->isPubliclyPriced('invalid'));
+            $this->assertFalse($pricing->isCheckoutable('invalid'));
+            $this->assertNull($pricing->unitCode('invalid'));
+            $this->assertNull($profiles->placementId('invalid'));
+            $this->assertNull($profiles->inventoryWindowId('invalid'));
+            $this->assertNull($profiles->medium('invalid'));
+            $this->assertSame([], $profiles->bookingDetailsByProductIds('invalid'));
+            $this->assertSame([], DB::getQueryLog());
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+
+        $offer = $this->createMediaOffer([], ['unit_code' => 'spot']);
+        DB::enableQueryLog();
+
+        try {
+            $this->assertSame('spot', $pricing->unitCode($offer->id));
+            $this->assertCount(1, DB::getQueryLog());
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
     }
 
     public function test_inventory_window_maps_to_a_reservable_capacity_pool(): void

@@ -111,30 +111,6 @@ parameters:
 		-
 			message: '#^Access to an undefined property AIArmada\\Products\\Models\\Product\:\:\$mediaProfile\.$#'
 			identifier: property.notFound
-			count: 1
-			path: app/Features/Catalog/Queries/PriceMedia.php
-
-		-
-			message: '#^Relation ''mediaProfile'' is not found in AIArmada\\Products\\Models\\Product model\.$#'
-			identifier: larastan.relationExistence
-			count: 4
-			path: app/Features/Catalog/Queries/PriceMedia.php
-
-		-
-			message: '#^Access to an undefined property AIArmada\\Products\\Models\\Product\:\:\$mediaProfile\.$#'
-			identifier: property.notFound
-			count: 2
-			path: app/Features/Catalog/Support/CataloguePricing.php
-
-		-
-			message: '#^Using nullsafe property access on non\-nullable type AIArmada\\Products\\Enums\\ProductStatus\. Use \-\> instead\.$#'
-			identifier: nullsafe.neverNull
-			count: 1
-			path: app/Features/Catalog/Support/CataloguePricing.php
-
-		-
-			message: '#^Access to an undefined property AIArmada\\Products\\Models\\Product\:\:\$mediaProfile\.$#'
-			identifier: property.notFound
 			count: 3
 			path: app/Features/Catalog/Support/MediaOffer.php
 
