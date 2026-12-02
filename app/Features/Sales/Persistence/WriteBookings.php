@@ -63,11 +63,26 @@ final readonly class WriteBookings
         });
     }
 
+    public function cancelForOrder(string $orderId): void
+    {
+        $now = now();
+
+        Booking::query()
+            ->where('order_id', $orderId)
+            ->whereIn('status', ['pending', 'confirmed'])
+            ->update(['status' => 'cancelled', 'cancelled_at' => $now, 'updated_at' => $now]);
+    }
+
     /** @param array<string, mixed> $attributes */
     private function updateLockedBooking(Booking $booking, array $attributes): Booking
     {
         $hasOrder = $booking->order_id !== null;
+        $wasCancelled = $booking->status === 'cancelled';
         $booking->fill($attributes);
+
+        if ($hasOrder && $wasCancelled && $booking->isDirty('status')) {
+            throw new RuntimeException('A cancelled order-linked booking cannot be reopened.');
+        }
 
         if ($booking->isDirty('order_id') || ($hasOrder && $booking->isDirty([
             'quote_id', 'campaign_id', 'buyer_party_id', 'seller_party_id',

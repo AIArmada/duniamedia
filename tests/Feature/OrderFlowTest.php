@@ -610,5 +610,22 @@ class OrderFlowTest extends TestCase
 
         $this->assertSame('released', app(ScopedCapacityReservationServiceInterface::class)
             ->find('order:'.$order->order_number)->state);
+
+        $booking = Booking::query()->where('order_id', $order->id)->firstOrFail();
+        $this->assertSame('cancelled', $booking->status);
+        $this->assertNotNull($booking->cancelled_at);
+        $cancelledAt = $booking->cancelled_at->toIso8601String();
+
+        $this->travel(1)->minutes();
+        app(WriteBookings::class)->cancelForOrder((string) $order->id);
+        $this->assertSame($cancelledAt, $booking->fresh()->cancelled_at->toIso8601String());
+        $this->travelBack();
+
+        try {
+            app(WriteBookings::class)->update($booking, ['status' => 'pending']);
+            $this->fail('A cancelled order-linked booking cannot be reopened.');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('A cancelled order-linked booking cannot be reopened.', $exception->getMessage());
+        }
     }
 }

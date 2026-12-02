@@ -32,7 +32,16 @@ final readonly class ApplyBookingPaymentLifecycle implements OrderPaymentLifecyc
 
     public function markRefunded(string $orderId): void
     {
-        $this->lifecycle->markRefunded($orderId);
+        (new Order)->getConnection()->transaction(function () use ($orderId): void {
+            $this->lifecycle->markRefunded($orderId);
+
+            if (! Booking::query()->where('order_id', $orderId)->exists()) {
+                return;
+            }
+
+            $order = Order::query()->forOwner()->findOrFail($orderId);
+            $this->capacity->releaseHold('order:'.$order->order_number);
+        });
     }
 
     public function markPaymentFailed(string $orderId): void
