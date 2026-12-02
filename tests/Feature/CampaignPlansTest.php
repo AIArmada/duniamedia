@@ -3,8 +3,8 @@
 namespace Tests\Feature;
 
 use AIArmada\Cart\Features\LiveCart\Models\CartModel;
-use App\Features\Identity\Models\User;
 use App\Features\Identity\Models\Party;
+use App\Features\Identity\Models\User;
 use App\Features\Sales\EntryPoints\Livewire\CampaignPlanBuilder;
 use App\Features\Sales\EntryPoints\Livewire\CampaignPlans;
 use App\Features\Sales\EntryPoints\Livewire\QuoteBuilder;
@@ -37,7 +37,11 @@ class CampaignPlansTest extends TestCase
 
     public function test_campaign_workspace_excludes_other_cart_instances_and_other_users(): void
     {
-        $this->actingAs(User::factory()->create());
+        $this->actingAs(User::query()->create([
+            'name' => 'Campaign owner',
+            'email' => 'campaign-owner@example.test',
+            'password' => 'password',
+        ]));
         $plans = app(PlanService::class);
         $plan = $plans->create('Own campaign plan');
 
@@ -46,7 +50,11 @@ class CampaignPlansTest extends TestCase
             'instance' => 'default',
             'metadata' => ['name' => 'Ordinary shopping cart'],
         ]);
-        $otherUser = User::factory()->create();
+        $otherUser = User::query()->create([
+            'name' => 'Other campaign owner',
+            'email' => 'other-campaign-owner@example.test',
+            'password' => 'password',
+        ]);
         $foreign = CartModel::query()->create([
             'identifier' => (string) $otherUser->getAuthIdentifier(),
             'instance' => 'plan-foreign',
