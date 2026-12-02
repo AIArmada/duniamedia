@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use AIArmada\Products\Models\Product;
 use App\Features\Creators\Models\CreatorProfile;
+use App\Features\Identity\Api\ListsParties;
 use App\Features\Identity\Models\Party;
 use App\Features\Identity\Models\User;
 use App\Features\Sales\Models\Quote;
@@ -11,6 +12,7 @@ use Database\Seeders\MediaCatalogueSeeder;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class AdminPanelTest extends TestCase
@@ -98,6 +100,29 @@ class AdminPanelTest extends TestCase
 
             $this->assertCount(1, $queries, $path);
         }
+    }
+
+    public function test_party_form_search_is_bounded_and_resolves_selected_values_independently(): void
+    {
+        for ($i = 0; $i < 55; $i++) {
+            Party::factory()->create(['display_name' => sprintf('Directory Match %02d', $i)]);
+        }
+
+        $selected = Party::factory()->create(['display_name' => 'Directory Match Z']);
+        $unrelated = Party::factory()->create(['display_name' => 'Unrelated Party']);
+        $parties = app(ListsParties::class);
+
+        $results = $parties->searchOptions('directory match');
+
+        $this->assertCount(50, $results);
+        $this->assertSame('Directory Match 00', reset($results));
+        $this->assertSame('Directory Match 49', end($results));
+        $this->assertArrayNotHasKey($selected->id, $results);
+        $this->assertArrayNotHasKey($unrelated->id, $results);
+        $this->assertSame([$selected->id => 'Directory Match Z'], $parties->searchOptions('Match Z'));
+        $this->assertSame('Directory Match Z', $parties->optionLabel($selected->id));
+        $this->assertNull($parties->optionLabel((string) Str::uuid()));
+        $this->assertNull($parties->optionLabel('invalid-uuid'));
     }
 
     public function test_editor_permissions_limit_the_resources_they_can_see(): void
