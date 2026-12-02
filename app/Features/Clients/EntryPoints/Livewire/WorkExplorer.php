@@ -67,6 +67,10 @@ class WorkExplorer extends Component
 
     public function render()
     {
+        $directory = app(ResolvesParties::class);
+        $clientParties = collect(app(ListsClientParties::class)->clientParties());
+        $activeClient = $this->client !== 'all' ? $directory->bySlug($this->client) : null;
+
         $query = Campaign::query()
             ->published()
             ->with('service')
@@ -82,29 +86,24 @@ class WorkExplorer extends Component
                         ->when($clientIds !== [], fn ($clientQuery) => $clientQuery->orWhereIn('client_party_id', $clientIds));
                 });
             })
-            ->when($this->sector !== 'all', function ($query) {
-                $clientIds = collect(app(ListsClientParties::class)->clientParties())
+            ->when($this->sector !== 'all', function ($query) use ($clientParties) {
+                $clientIds = $clientParties
                     ->where('sector', $this->sector)
                     ->pluck('id')
                     ->all();
 
-                $query->whereIn('client_party_id', $clientIds !== [] ? $clientIds : ['00000000-0000-0000-0000-000000000000']);
+                $query->whereIn('client_party_id', $clientIds);
             })
             ->when($this->service !== 'all', fn ($query) => $query->whereHas('service', fn ($service) => $service->where('name', $this->service)))
             ->when($this->medium !== 'all', fn ($query) => $query->where('medium', $this->medium))
             ->when($this->channel !== 'all', fn ($query) => $query->where('channel_label', $this->channel))
             ->when($this->year !== 'all', fn ($query) => $query->whereYear('starts_on', (int) $this->year))
-            ->when($this->client !== 'all', function ($query) {
-                $clientId = app(ResolvesParties::class)->idForSlug($this->client);
-
-                $query->where('client_party_id', $clientId);
-            })
+            ->when($this->client !== 'all', fn ($query) => $query->whereIn('client_party_id', $activeClient === null ? [] : [$activeClient->id]))
             ->orderByDesc('starts_on');
 
         $total = $query->count();
         $records = $query->take($this->limit)->get();
 
-        $directory = app(ResolvesParties::class);
         $clients = $directory->summariesByIds(...$records->pluck('client_party_id')->filter()->unique()->all());
 
         $archiveMedia = collect(ClientWork::media())->keyBy('key');
@@ -128,18 +127,16 @@ class WorkExplorer extends Component
             'media' => $this->archiveMedia($archiveCampaigns->get($campaign->campaign_code), $archiveMedia, $campaign->name, $clients[$campaign->client_party_id]->slug ?? null),
         ]);
 
-        $activeClient = $this->client !== 'all' ? $directory->bySlug($this->client) : null;
-
         return view('livewire.work-explorer', [
             'campaigns' => $campaigns,
             'total' => $total,
             'hasMore' => $total > $campaigns->count(),
             'activeClient' => $activeClient !== null ? ['name' => $activeClient->displayName, 'slug' => $activeClient->slug] : null,
-            'years' => Campaign::query()->published()->orderByDesc('starts_on')->pluck('starts_on')->filter()->map(fn ($date) => (int) $date->format('Y'))->unique()->values(),
+            'years' => Campaign::query()->published()->whereNotNull('starts_on')->distinct()->orderByDesc('starts_on')->pluck('starts_on')->map(fn ($date) => (int) $date->format('Y'))->unique()->values(),
             'services' => Service::query()->orderBy('name')->pluck('name'),
             'mediums' => Campaign::query()->published()->whereNotNull('medium')->distinct()->orderBy('medium')->pluck('medium'),
             'channels' => Campaign::query()->published()->whereNotNull('channel_label')->distinct()->orderBy('channel_label')->pluck('channel_label'),
-            'clients' => collect(app(ListsClientParties::class)->clientParties())->map(fn ($p): array => ['id' => $p->id, 'slug' => $p->slug, 'display_name' => $p->displayName])->values(),
+            'clients' => $clientParties->map(fn ($p): array => ['id' => $p->id, 'slug' => $p->slug, 'display_name' => $p->displayName])->values(),
         ]);
     }
 }

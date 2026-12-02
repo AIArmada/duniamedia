@@ -57,6 +57,32 @@ class PublicExperienceTest extends TestCase
         $this->assertCount(1, $partyQueries);
     }
 
+    public function test_creator_directory_batches_display_names_for_the_current_page(): void
+    {
+        $first = Party::factory()->create(['display_name' => 'First Directory Creator']);
+        $second = Party::factory()->create(['display_name' => 'Second Directory Creator']);
+        CreatorProfile::factory()->create(['creator_party_id' => $first->id]);
+        CreatorProfile::factory()->create(['creator_party_id' => $second->id]);
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        try {
+            Livewire::test(CreatorExplorer::class)
+                ->assertSee('First Directory Creator')
+                ->assertSee('Second Directory Creator')
+                ->assertViewHas('creatorNames', fn (array $names): bool => ($names[$first->id] ?? null) === 'First Directory Creator'
+                    && ($names[$second->id] ?? null) === 'Second Directory Creator');
+
+            $nameQueries = array_filter(DB::getQueryLog(), fn (array $query): bool => preg_match('/^select\s+["`]?display_name["`]?(?:\s*,\s*["`]?id["`]?)?\s+from\s+["`]?parties\b/i', $query['query']) === 1);
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+
+        $this->assertCount(1, $nameQueries);
+    }
+
     public function test_public_routes_render_the_redesigned_experience(): void
     {
         $media = $this->createMediaOffer([
