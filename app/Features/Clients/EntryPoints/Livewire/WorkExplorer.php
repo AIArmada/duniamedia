@@ -106,14 +106,14 @@ class WorkExplorer extends Component
 
                 return $query
                     ->where('starts_on', '>=', $this->year.'-01-01')
-                    ->where('starts_on', '<=', $this->year.'-12-31');
+                    ->where('starts_on', '<=', $this->year.'-12-31 23:59:59.999999');
             })
             ->when($this->client !== 'all', fn ($query) => $query->whereIn('client_party_id', $activeClient === null ? [] : [$activeClient->id]))
             ->orderByDesc('starts_on')
             ->orderBy('id');
 
         $total = $query->count();
-        $records = $total === 0 ? collect() : $query->take($this->limit)->get(['id', 'client_party_id', 'service_id', 'name', 'summary', 'medium', 'channel_label', 'starts_on', 'is_featured', 'campaign_code']);
+        $records = $query->take($this->limit)->get(['id', 'client_party_id', 'service_id', 'name', 'summary', 'medium', 'channel_label', 'starts_on', 'is_featured', 'campaign_code']);
 
         $clients = $directory->summariesByIds(...$records->pluck('client_party_id')->filter()->unique()->all());
 
