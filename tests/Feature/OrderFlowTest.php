@@ -10,6 +10,7 @@ use AIArmada\Pricing\Models\Price;
 use AIArmada\Pricing\Models\PriceList;
 use App\Features\Catalog\Models\MediaProperty;
 use App\Features\Catalog\Models\Placement;
+use App\Features\Identity\Api\AuthorizesActors;
 use App\Features\Identity\Models\Party;
 use App\Features\Identity\Models\PartyRole;
 use App\Features\Inventory\Actions\EnsureCapacityPool;
@@ -22,6 +23,7 @@ use App\Features\Sales\Models\Booking;
 use App\Features\Sales\Models\Quote;
 use App\Features\Sales\Models\QuoteLine;
 use Database\Seeders\TaxSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\CreatesMediaOffers;
@@ -31,6 +33,46 @@ class OrderFlowTest extends TestCase
 {
     use CreatesMediaOffers;
     use RefreshDatabase;
+
+    public function test_sales_roles_require_an_active_party_and_current_validity(): void
+    {
+        $actors = app(AuthorizesActors::class);
+        $party = Party::factory()->create(['status' => 'active']);
+        $role = PartyRole::query()->create([
+            'party_id' => $party->id,
+            'role_code' => 'seller',
+            'valid_from' => now()->subDays(2)->toDateString(),
+            'valid_to' => now()->subDay()->toDateString(),
+        ]);
+
+        foreach ([
+            ['valid_from' => now()->subDays(2)->toDateString(), 'valid_to' => now()->subDay()->toDateString()],
+            ['valid_from' => now()->addDay()->toDateString(), 'valid_to' => null],
+        ] as $dates) {
+            $role->update($dates);
+
+            try {
+                $actors->assertCanManageSales($party->id);
+                $this->fail('A role outside its validity period must not authorize sales.');
+            } catch (AuthorizationException $exception) {
+                $this->assertSame('This actor is not permitted to manage sales.', $exception->getMessage());
+            }
+        }
+
+        $role->update(['valid_from' => now()->toDateString(), 'valid_to' => now()->toDateString()]);
+        $actors->assertCanManageSales($party->id);
+
+        $party->update(['status' => 'inactive']);
+
+        foreach ([$party->id, 'invalid'] as $id) {
+            try {
+                $actors->assertCanManageSales($id);
+                $this->fail('An inactive or malformed actor must not authorize sales.');
+            } catch (AuthorizationException $exception) {
+                $this->assertSame('This actor is not permitted to manage sales.', $exception->getMessage());
+            }
+        }
+    }
 
     public function test_an_accepted_quote_becomes_one_order_and_a_booking(): void
     {
