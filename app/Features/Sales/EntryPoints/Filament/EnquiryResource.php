@@ -39,7 +39,7 @@ class EnquiryResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
-            Select::make('requester_party_id')->options(fn (): array => app(ListsParties::class)->options())->searchable()->required(),
+            Select::make('requester_party_id')->searchable()->getSearchResultsUsing(fn (string $search): array => app(ListsParties::class)->searchOptions($search))->getOptionLabelUsing(fn (mixed $value): ?string => is_string($value) ? app(ListsParties::class)->optionLabel($value) : null)->required(),
             Select::make('campaign_id')->label('Campaign')->options(fn (): array => app(ListsCampaigns::class)->options())->searchable(),
             TextInput::make('source')->required()->maxLength(255),
             TextInput::make('subject')->required()->maxLength(255),

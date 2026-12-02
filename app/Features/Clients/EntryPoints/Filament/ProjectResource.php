@@ -37,7 +37,7 @@ class ProjectResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
-            Select::make('client_party_id')->options(fn (): array => app(ListsParties::class)->options())->searchable(),
+            Select::make('client_party_id')->searchable()->getSearchResultsUsing(fn (string $search): array => app(ListsParties::class)->searchOptions($search))->getOptionLabelUsing(fn (mixed $value): ?string => is_string($value) ? app(ListsParties::class)->optionLabel($value) : null),
             TextInput::make('project_name')->required()->maxLength(255),
             TextInput::make('project_code')->required()->maxLength(255),
             TextInput::make('slug')->required()->maxLength(255),

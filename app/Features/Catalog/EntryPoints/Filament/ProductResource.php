@@ -85,8 +85,7 @@ class ProductResource extends Resource
                 ->schema([
                     Select::make('media_owner_party_id')
                         ->label('Media owner')
-                        ->options(fn (): array => app(ListsParties::class)->options())
-                        ->searchable(),
+                        ->searchable()->getSearchResultsUsing(fn (string $search): array => app(ListsParties::class)->searchOptions($search))->getOptionLabelUsing(fn (mixed $value): ?string => is_string($value) ? app(ListsParties::class)->optionLabel($value) : null),
                     Select::make('creator_profile_id')
                         ->label('Creator')
                         ->options(fn (): array => collect(app(ListsCreators::class)->options())->pluck('name', 'id')->all())

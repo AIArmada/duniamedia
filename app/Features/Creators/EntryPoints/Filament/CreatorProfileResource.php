@@ -39,8 +39,8 @@ class CreatorProfileResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
-            Select::make('creator_party_id')->options(fn (): array => app(ListsParties::class)->options())->searchable()->required(),
-            Select::make('managed_by_party_id')->options(fn (): array => app(ListsParties::class)->options())->searchable(),
+            Select::make('creator_party_id')->searchable()->getSearchResultsUsing(fn (string $search): array => app(ListsParties::class)->searchOptions($search))->getOptionLabelUsing(fn (mixed $value): ?string => is_string($value) ? app(ListsParties::class)->optionLabel($value) : null)->required(),
+            Select::make('managed_by_party_id')->searchable()->getSearchResultsUsing(fn (string $search): array => app(ListsParties::class)->searchOptions($search))->getOptionLabelUsing(fn (mixed $value): ?string => is_string($value) ? app(ListsParties::class)->optionLabel($value) : null),
             TextInput::make('creator_type')->default('creator')->required(),
             TextInput::make('slug')->required()->maxLength(255),
             TextInput::make('primary_niche')->maxLength(100),

@@ -37,7 +37,7 @@ class MediaPropertyResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
-            Select::make('owner_party_id')->label('Owner')->options(fn (): array => app(ListsParties::class)->options())->searchable(),
+            Select::make('owner_party_id')->label('Owner')->searchable()->getSearchResultsUsing(fn (string $search): array => app(ListsParties::class)->searchOptions($search))->getOptionLabelUsing(fn (mixed $value): ?string => is_string($value) ? app(ListsParties::class)->optionLabel($value) : null),
             Select::make('property_type')->options(['channel' => 'channel', 'publication' => 'publication', 'website' => 'website', 'social_account' => 'social_account', 'network' => 'network', 'prospect' => 'prospect'])->required(),
             TextInput::make('name')->required()->maxLength(255),
             TextInput::make('slug')->required()->maxLength(255),
