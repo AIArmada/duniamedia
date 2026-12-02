@@ -48,6 +48,7 @@ final readonly class SearchCreators implements ListsCreators
             ->publiclyListed()
             ->orderByDesc('is_featured')
             ->orderBy('slug')
+            ->orderBy('id')
             ->limit($limit)
             ->with('media')
             ->get();

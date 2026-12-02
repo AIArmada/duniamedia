@@ -102,6 +102,7 @@ class PublicExperienceTest extends TestCase
         }
 
         Livewire::test(WorkExplorer::class)
+            ->assertViewHas('years', fn ($years): bool => $years->all() === [2027, 2026, 2025])
             ->set('search', 'archive')
             ->set('year', '2026')
             ->assertViewHas('total', 2)
@@ -759,9 +760,9 @@ class PublicExperienceTest extends TestCase
             ->call('clearFilters')
             ->assertSet('niche', 'all')
             ->assertSee('Verified Travel Creator')
-            ->set('search', 'TikTok')
+            ->set('search', 'tiktok')
             ->assertSee('Verified Travel Creator')
-            ->set('search', 'Travel')
+            ->set('search', 'travel')
             ->assertSee('Verified Travel Creator');
     }
 

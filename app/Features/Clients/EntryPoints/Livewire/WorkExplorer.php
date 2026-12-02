@@ -76,7 +76,7 @@ class WorkExplorer extends Component
         $query = Campaign::query()
             ->published()
             ->with('service:id,name')
-            ->when($this->search !== '', function ($query) {
+            ->when(trim($this->search) !== '', function ($query) {
                 $search = '%'.trim($this->search).'%';
                 $clientIds = app(ResolvesParties::class)->searchIds($search);
 
@@ -106,14 +106,14 @@ class WorkExplorer extends Component
 
                 return $query
                     ->where('starts_on', '>=', $this->year.'-01-01')
-                    ->where('starts_on', '<=', $this->year.'-12-31 23:59:59.999999');
+                    ->where('starts_on', '<=', $this->year.'-12-31');
             })
             ->when($this->client !== 'all', fn ($query) => $query->whereIn('client_party_id', $activeClient === null ? [] : [$activeClient->id]))
             ->orderByDesc('starts_on')
             ->orderBy('id');
 
         $total = $query->count();
-        $records = $query->take($this->limit)->get();
+        $records = $total === 0 ? collect() : $query->take($this->limit)->get(['id', 'client_party_id', 'service_id', 'name', 'summary', 'medium', 'channel_label', 'starts_on', 'is_featured', 'campaign_code']);
 
         $clients = $directory->summariesByIds(...$records->pluck('client_party_id')->filter()->unique()->all());
 
@@ -143,7 +143,7 @@ class WorkExplorer extends Component
             'total' => $total,
             'hasMore' => $total > $campaigns->count(),
             'activeClient' => $activeClient !== null ? ['name' => $activeClient->displayName, 'slug' => $activeClient->slug] : null,
-            'years' => Campaign::query()->published()->whereNotNull('starts_on')->distinct()->orderByDesc('starts_on')->pluck('starts_on')->map(fn ($date) => (int) $date->format('Y'))->unique()->values(),
+            'years' => Campaign::query()->published()->whereNotNull('starts_on')->selectRaw('SUBSTRING(CAST(starts_on AS TEXT), 1, 4) AS archive_year')->distinct()->orderByDesc('archive_year')->pluck('archive_year')->map(fn ($year) => (int) $year)->values(),
             'services' => Service::query()->orderBy('name')->pluck('name'),
             'mediums' => Campaign::query()->published()->whereNotNull('medium')->distinct()->orderBy('medium')->pluck('medium'),
             'channels' => Campaign::query()->published()->whereNotNull('channel_label')->distinct()->orderBy('channel_label')->pluck('channel_label'),

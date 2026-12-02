@@ -44,16 +44,18 @@ class CreatorExplorer extends Component
         $query = (clone $base)
             ->when($this->niche !== 'all', fn ($query) => $query->where('primary_niche', $this->niche))
             ->when($this->socialPlatform !== 'all', fn ($query) => $query->where('social_platform', $this->socialPlatform))
-            ->when($this->search !== '', fn ($query) => $query->where(function ($sub) {
-                $sub->where('bio', 'like', '%'.$this->search.'%')
-                    ->orWhere('slug', 'like', '%'.$this->search.'%')
-                    ->orWhere('handle', 'like', '%'.$this->search.'%')
-                    ->orWhere('primary_niche', 'like', '%'.$this->search.'%')
-                    ->orWhere('social_platform', 'like', '%'.$this->search.'%')
-                    ->orWhereIn('creator_party_id', app(ResolvesParties::class)->searchIds('%'.$this->search.'%'));
+            ->when(trim($this->search) !== '', fn ($query) => $query->where(function ($sub) {
+                $like = '%'.trim($this->search).'%';
+
+                $sub->whereLike('bio', $like)
+                    ->orWhereLike('slug', $like)
+                    ->orWhereLike('handle', $like)
+                    ->orWhereLike('primary_niche', $like)
+                    ->orWhereLike('social_platform', $like)
+                    ->orWhereIn('creator_party_id', app(ResolvesParties::class)->searchIds($like));
             }));
 
-        $creators = $query->with('media')->orderByDesc('is_featured')->orderBy('slug')->paginate(9);
+        $creators = $query->with('media')->orderByDesc('is_featured')->orderBy('slug')->orderBy('id')->paginate(9);
         $partyIds = $creators->getCollection()->pluck('creator_party_id')->filter()->unique()->values()->all();
         $creatorNames = app(ResolvesParties::class)->displayNamesByIds(...$partyIds);
 
