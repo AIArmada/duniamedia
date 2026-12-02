@@ -144,6 +144,8 @@ class MediaCatalogueTest extends TestCase
 
         $product->update(['status' => 'draft']);
         $this->assertSame([], RateCardPresenter::forProduct($product->id));
+        $this->assertSame([], $catalogue->channels($product->id));
+        $this->assertSame([], $catalogue->assets($product->id));
     }
 
     public function test_group_rate_cards_load_entries_only_for_matching_sections(): void
@@ -219,6 +221,28 @@ class MediaCatalogueTest extends TestCase
 
         $product->update(['status' => 'draft']);
         $this->assertSame([], $catalogue->contentBlocks($product->id));
+    }
+
+    public function test_editorial_block_replacement_batches_inserts(): void
+    {
+        $product = $this->createMediaOffer();
+        $writer = app(WriteRateCardBlocks::class);
+        $writer->replaceFor($product, [['type' => 'text', 'payload' => ['text' => 'Old']]]);
+        $rows = array_map(fn (int $index): array => ['type' => 'text', 'payload' => ['text' => (string) $index]], range(1, 25));
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        try {
+            $this->assertSame(25, $writer->replaceFor($product, $rows));
+            $inserts = array_filter(DB::getQueryLog(), fn (array $query): bool => str_starts_with(strtolower($query['query']), 'insert into') && str_contains($query['query'], 'rate_card_blocks'));
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+
+        $this->assertCount(1, $inserts);
+        $this->assertSame($rows, app(PresentsMedia::class)->contentBlocks($product->id));
     }
 
     public function test_invalid_deck_metadata_ids_do_not_query_the_database(): void

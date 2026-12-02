@@ -226,7 +226,9 @@ final readonly class PresentMedia implements PresentsMedia
 
         return MediaProperty::query()
             ->where('is_public', true)
-            ->whereHas('decks', fn (Builder $query) => $query->where('media_profiles.product_id', $productId))
+            ->whereHas('decks', fn (Builder $query) => $query
+                ->where('media_profiles.product_id', $productId)
+                ->whereIn('media_profiles.product_id', $this->baseQuery()->select('id')))
             ->orderBy('sort_order')
             ->orderBy('media_properties.id')
             ->get()
@@ -247,6 +249,7 @@ final readonly class PresentMedia implements PresentsMedia
 
         return RateCardAsset::query()
             ->where('product_id', $productId)
+            ->whereIn('product_id', $this->baseQuery()->select('id'))
             ->publiclyVisible()
             ->orderBy('sort_order')
             ->orderBy('id')

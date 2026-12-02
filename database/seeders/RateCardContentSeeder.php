@@ -26,8 +26,6 @@ class RateCardContentSeeder extends Seeder
             return;
         }
 
-        $products = Product::query()->pluck('id', 'slug')->all();
-        $profiles = MediaProfile::query()->pluck('id', 'product_id')->all();
         $parties = app(WriteParties::class);
         $properties = app(WriteMediaProperties::class);
         $mediaProfiles = app(WriteMediaProfiles::class);
