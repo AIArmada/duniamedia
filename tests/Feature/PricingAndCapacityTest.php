@@ -20,6 +20,7 @@ use App\Features\Inventory\Api\ListsInventoryWindows;
 use App\Features\Inventory\Api\ReservesCapacity;
 use App\Features\Inventory\Models\InventoryPool;
 use App\Features\Inventory\Models\InventoryWindow;
+use App\Features\Sales\Actions\RequestQuote;
 use App\Features\Sales\EntryPoints\Livewire\QuoteBuilder;
 use App\Features\Sales\Models\Quote;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -81,6 +82,45 @@ class PricingAndCapacityTest extends TestCase
         $this->assertSame('1500.00', $quote->subtotal_amount);
         $this->assertSame('1500.00', $quote->lines()->firstOrFail()->unit_price);
         $this->assertTrue(app(CataloguePricing::class)->isCheckoutable($product->fresh()));
+    }
+
+    public function test_quote_request_batches_media_and_addon_lines(): void
+    {
+        $seller = Party::factory()->create();
+        $product = $this->createMediaOffer();
+        $lines = array_map(fn (int $index): array => [
+            'product_id' => $product->id,
+            'name' => 'Media '.$index,
+            'unit_code' => 'spot',
+            'unit_price' => 25.0,
+            'quantity' => 2,
+            'rate_entry_id' => null,
+        ], range(1, 25));
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        try {
+            $reference = app(RequestQuote::class)->handle(
+                buyer: ['name' => 'Batch Buyer', 'email' => 'batch@example.com'],
+                sellerPartyId: $seller->id,
+                subject: 'Batch request',
+                brief: null,
+                lines: $lines,
+                addons: ['Creative', 'Production'],
+            );
+            $inserts = array_filter(DB::getQueryLog(), fn (array $query): bool => str_starts_with(strtolower($query['query']), 'insert into') && str_contains($query['query'], 'quote_lines'));
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+
+        $quote = Quote::query()->where('quote_number', $reference)->firstOrFail();
+        $this->assertCount(1, $inserts);
+        $this->assertSame('1250.00', $quote->subtotal_amount);
+        $this->assertSame(27, $quote->lines()->count());
+        $this->assertSame(25, $quote->lines()->where('product_id', $product->id)->where('line_total', 50)->count());
+        $this->assertSame(2, $quote->lines()->where('kind', 'addon')->whereNull('product_id')->whereNull('unit_code')->count());
     }
 
     public function test_quote_catalogue_details_are_batched_and_only_active_offers_are_available(): void

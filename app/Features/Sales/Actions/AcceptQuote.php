@@ -14,6 +14,7 @@ use App\Features\Sales\Models\Booking;
 use App\Features\Sales\Models\BookingLine;
 use App\Features\Sales\Models\Quote;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 final readonly class AcceptQuote
@@ -96,17 +97,27 @@ final readonly class AcceptQuote
                 'net_amount' => $subtotal / 100,
             ]);
 
+            $records = [];
+            $now = now();
+
             foreach ($quote->lines as $line) {
                 $profile = $line->product_id === null ? [] : ($profiles[$line->product_id] ?? []);
 
-                BookingLine::query()->create([
+                $records[] = [
+                    'id' => (string) Str::uuid7(),
                     'booking_id' => $booking->id,
                     'product_id' => $line->product_id,
                     'placement_id' => $profile['placement_id'] ?? null,
                     'inventory_window_id' => $profile['inventory_window_id'] ?? null,
                     'quantity' => $line->quantity,
                     'unit_price' => $line->unit_price,
-                ]);
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+            }
+
+            foreach (array_chunk($records, 500) as $chunk) {
+                BookingLine::query()->insert($chunk);
             }
 
             $this->holdCapacity($order, $quote, $profiles);

@@ -60,8 +60,12 @@ final readonly class RequestQuote
                 'subtotal_amount' => $allPublic ? collect($lines)->sum(fn (array $line): float => $line['unit_price'] * $line['quantity']) : 0,
             ]);
 
+            $records = [];
+            $now = now();
+
             foreach ($lines as $line) {
-                QuoteLine::query()->create([
+                $records[] = [
+                    'id' => (string) Str::uuid7(),
                     'quote_id' => $quote->id,
                     'product_id' => $line['product_id'],
                     'kind' => 'media',
@@ -70,18 +74,29 @@ final readonly class RequestQuote
                     'quantity' => $line['quantity'],
                     'unit_price' => $line['unit_price'],
                     'line_total' => $line['unit_price'] * $line['quantity'],
-                ]);
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
             }
 
             foreach ($addons as $addon) {
-                QuoteLine::query()->create([
+                $records[] = [
+                    'id' => (string) Str::uuid7(),
                     'quote_id' => $quote->id,
+                    'product_id' => null,
                     'kind' => 'addon',
                     'description' => $addon,
+                    'unit_code' => null,
                     'quantity' => 1,
                     'unit_price' => 0,
                     'line_total' => 0,
-                ]);
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+            }
+
+            foreach (array_chunk($records, 500) as $chunk) {
+                QuoteLine::query()->insert($chunk);
             }
 
             return $reference;
