@@ -28,8 +28,7 @@
       "App\\Features\\Sales\\Persistence\\WriteFlightPlacements"
     ],
     "table:carts": [
-      "App\\Features\\Sales\\Persistence\\WriteCampaignPlan",
-      "App\\Features\\Sales\\Actions\\CreateCampaignPlanFromMix"
+      "App\\Features\\Sales\\Persistence\\WriteCampaignPlan"
     ]
   },
   "extensions": {}

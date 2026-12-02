@@ -8,37 +8,94 @@ use AIArmada\Cart\Facades\Cart;
 use AIArmada\Cart\Features\LiveCart\Actions\MarkCartConverted;
 use AIArmada\Cart\Features\LiveCart\Models\CartModel;
 use AIArmada\Products\Models\Product;
+use App\Features\Catalog\Api\MediaOfferView;
+use App\Features\Catalog\Api\PresentsMedia;
+use App\Features\Catalog\Api\PresentsRateLines;
+use App\Features\Catalog\Api\RateLineView;
+use App\Features\Sales\Support\RateLineBuyable;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
+use RuntimeException;
 
 final readonly class WriteCampaignPlan
 {
     public function __construct(
         private MarkCartConverted $markCartConverted,
+        private PresentsMedia $media,
+        private PresentsRateLines $rateLines,
     ) {}
 
-    /**
-     * @param  array<string, mixed>  $metadata
-     */
-    public function create(string $instance, string $name, array $metadata = []): CartModel
+    /** @param array<string, mixed> $metadata */
+    public function create(string $identifier, string $name, array $metadata = []): CartModel
     {
+        $instance = 'plan-'.Str::uuid();
+
         Cart::getCartInstance($instance)->setMetadataBatch(array_merge([
             'name' => $name,
             'status' => 'draft',
         ], $metadata));
 
-        return CartModel::query()->where('instance', $instance)->firstOrFail();
+        return CartModel::query()
+            ->where('identifier', $identifier)
+            ->where('instance', $instance)
+            ->whereNull('checked_out_at')
+            ->first() ?? throw new RuntimeException('The campaign plan could not be created.');
+    }
+
+    public function addRateLine(CartModel $plan, RateLineView $line, int $quantity = 1): void
+    {
+        if (! $line->isPriced()) {
+            throw new InvalidArgumentException('Only priced rate lines can be added to a plan.');
+        }
+
+        Cart::getCartInstance($plan->instance)->addBuyable(new RateLineBuyable($line), $quantity);
     }
 
     public function addOffering(CartModel $plan, Product $product, int $quantity = 1): void
     {
-        Cart::getCartInstance($plan->instance)->addBuyable($product, $quantity);
+        $offer = $this->media->view($product->id);
+
+        if ($offer === null) {
+            throw new InvalidArgumentException('Only active catalogue offerings can be added to a plan.');
+        }
+
+        $this->addPresentedOffering($plan, $product, $offer, $quantity);
+    }
+
+    public function addPresentedOffering(CartModel $plan, Product $product, MediaOfferView $offer, int $quantity): void
+    {
+        if ($product->id !== $offer->id) {
+            throw new InvalidArgumentException('The catalogue offering does not match the product.');
+        }
+
+        Cart::getCartInstance($plan->instance)->addBuyable($product, $quantity, [
+            'image' => $offer->imageUrl,
+            'medium' => $offer->medium,
+            'location' => $offer->locationLabel,
+        ]);
     }
 
     public function updateQuantity(CartModel $plan, string $itemId, int $quantity): void
     {
-        Cart::getCartInstance($plan->instance)->update($itemId, [
-            'quantity' => ['value' => max(1, $quantity)],
-        ]);
+        $cart = Cart::getCartInstance($plan->instance);
+        $item = $cart->getItems()->getItem($itemId);
+
+        if ($item === null) {
+            abort(404);
+        }
+
+        $rateEntryId = $item->attributes->get('rate_entry_id');
+
+        if (is_string($rateEntryId) && $rateEntryId !== '') {
+            $line = $this->rateLines->find($rateEntryId);
+            abort_unless($line && $line->isPriced(), 404);
+            $buyable = new RateLineBuyable($line);
+        } else {
+            $buyable = Product::query()->findOrFail($item->attributes->get('product_id'));
+            abort_unless($this->media->contains($buyable->id), 404);
+        }
+
+        $cart->updateBuyable($buyable, max(1, $quantity), $itemId);
     }
 
     public function removeItem(CartModel $plan, string $itemId): void
@@ -46,9 +103,6 @@ final readonly class WriteCampaignPlan
         Cart::getCartInstance($plan->instance)->remove($itemId);
     }
 
-    /**
-     * @param  array<string, mixed>  $metadata
-     */
     public function setDetails(CartModel $plan, array $metadata): void
     {
         Cart::getCartInstance($plan->instance)->setMetadataBatch($metadata);
@@ -71,16 +125,11 @@ final readonly class WriteCampaignPlan
 
     public function markConverted(CartModel $plan): void
     {
-        $this->markCartConverted->execute($plan);
+        $this->markCartConverted->execute($plan->refresh());
     }
 
     public function delete(CartModel $plan): void
     {
         $plan->delete();
-    }
-
-    public function newInstance(): string
-    {
-        return 'plan-'.Str::uuid();
     }
 }

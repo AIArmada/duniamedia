@@ -92,6 +92,24 @@ class CampaignPlansTest extends TestCase
         $this->assertSame(1, $plans->summary($plan->fresh())['items']->first()->quantity);
     }
 
+    public function test_mix_conversion_rejects_invalid_selection_without_creating_a_plan(): void
+    {
+        $inactive = $this->createMediaOffer(['status' => 'draft']);
+
+        try {
+            app(CreatesCampaignPlans::class)->createFromOfferings('Invalid mix', [
+                ['product_id' => $inactive->id],
+                ['product_id' => 'invalid-uuid'],
+            ]);
+
+            $this->fail('An unavailable selection must not create a campaign plan.');
+        } catch (\InvalidArgumentException $exception) {
+            $this->assertSame('A campaign plan requires at least one active catalogue offering.', $exception->getMessage());
+        }
+
+        $this->assertDatabaseCount('carts', 0);
+    }
+
     public function test_mix_conversion_preserves_product_quantities_and_filters_unavailable_products(): void
     {
         $first = $this->createMediaOffer(['price' => 10000], ['pricing_mode' => 'fixed']);
