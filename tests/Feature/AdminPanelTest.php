@@ -3,10 +3,14 @@
 namespace Tests\Feature;
 
 use AIArmada\Products\Models\Product;
+use App\Features\Creators\Models\CreatorProfile;
+use App\Features\Identity\Models\Party;
 use App\Features\Identity\Models\User;
+use App\Features\Sales\Models\Quote;
 use Database\Seeders\MediaCatalogueSeeder;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class AdminPanelTest extends TestCase
@@ -58,6 +62,42 @@ class AdminPanelTest extends TestCase
         $product = Product::query()->where('slug', '988-fm-2026-radio-digital')->firstOrFail();
 
         $this->get('/admin/products/'.$product->getRouteKey().'/edit')->assertOk();
+    }
+
+    public function test_admin_party_labels_are_batched_for_populated_tables(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+
+        $admin = User::create([
+            'name' => 'Admin',
+            'email' => 'admin@example.com',
+            'password' => 'password',
+        ]);
+        $admin->assignRole('super_admin');
+        $this->actingAs($admin);
+
+        $first = Party::factory()->create(['display_name' => 'Alpha Media Party']);
+        $second = Party::factory()->create(['display_name' => 'Beta Media Party']);
+
+        foreach ([$first, $second] as $party) {
+            CreatorProfile::factory()->create(['creator_party_id' => $party->id]);
+            Quote::factory()->create(['buyer_party_id' => $party->id]);
+        }
+
+        foreach (['/admin/creator-profiles', '/admin/quotes'] as $path) {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+
+            try {
+                $this->get($path)->assertOk()->assertSee('Alpha Media Party')->assertSee('Beta Media Party');
+                $queries = array_filter(DB::getQueryLog(), fn (array $query): bool => preg_match('/^select\\s+["`]?display_name["`]?(?:\\s*,\\s*["`]?id["`]?)?\\s+from\\s+["`]?parties\\b/i', $query['query']) === 1);
+            } finally {
+                DB::disableQueryLog();
+                DB::flushQueryLog();
+            }
+
+            $this->assertCount(1, $queries, $path);
+        }
     }
 
     public function test_editor_permissions_limit_the_resources_they_can_see(): void
