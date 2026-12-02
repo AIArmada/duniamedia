@@ -109,6 +109,15 @@ jobs:
       - name: PostgreSQL critical-path integration tests
         env:
           EXPECTED_DB_CONNECTION: pgsql
+          DB_CONNECTION: pgsql
+          DB_DATABASE: duniamedia_test
+          DB_HOST: 127.0.0.1
+          DB_PORT: '5432'
+          DB_USERNAME: duniamedia_test
+          DB_PASSWORD: test-only-password
+          DB_URL: ''
+          APP_CONFIG_CACHE: /tmp/duniamedia-pgsql-test-config.php
+          APP_ROUTES_CACHE: /tmp/duniamedia-pgsql-test-routes.php
         run: vendor/bin/pest --compact --configuration=phpunit.postgresql.xml
 
       - name: Frontend dependency security audit
