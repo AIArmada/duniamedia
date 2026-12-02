@@ -7,7 +7,7 @@ namespace App\Features\Catalog\EntryPoints\Livewire;
 use AIArmada\Products\Models\Product;
 use App\Features\Catalog\Models\AdFormat;
 use App\Features\Catalog\Models\MediaProfile;
-use App\Features\Catalog\Support\MediaOffer;
+use App\Features\Catalog\Queries\PresentMedia;
 use App\Features\Identity\Api\ResolvesParties;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -91,7 +91,7 @@ class MediaExplorer extends Component
             ->where('status', 'active')
             ->where('slug', 'not like', 'demo-creator-%')
             ->whereHas('mediaProfile')
-            ->with(['mediaProfile.placement.formats', 'media'])
+            ->with('media')
             ->when($this->search !== '', fn ($query) => $query->where(function ($sub) {
                 $search = '%'.$this->search.'%';
 
@@ -109,7 +109,11 @@ class MediaExplorer extends Component
             ->when($this->platform === 'digital', fn ($query) => $query->whereHas('mediaProfile', fn ($profile) => $profile->whereIn('medium', self::DIGITAL_MEDIA)))
             ->when($this->medium !== 'all', fn ($query) => $query->whereHas('mediaProfile', fn ($profile) => $profile->where('medium', $this->medium)))
             ->when($this->format !== 'all', fn ($query) => $query->whereHas('mediaProfile.placement.formats', fn ($format) => $format->where('format_code', $this->format)))
-            ->when($this->owner !== 'all', fn ($query) => $query->whereHas('mediaProfile', fn ($profile) => $profile->where('media_owner_party_id', $this->ownerIdForSlug())))
+            ->when($this->owner !== 'all', function ($query) {
+                $ownerId = $this->ownerIdForSlug();
+
+                return $query->whereHas('mediaProfile', fn ($profile) => $profile->whereIn('media_owner_party_id', $ownerId === null ? [] : [$ownerId]));
+            })
             ->when($this->channel !== 'all', fn ($query) => $query->whereHas('mediaProfile', fn ($profile) => $profile->where('channel_label', $this->channel)))
             ->when($this->location !== 'all', fn ($query) => $query->whereHas('mediaProfile', fn ($profile) => $profile->where('location_label', $this->location)))
             ->when($this->availability !== 'all', fn ($query) => $query->whereHas('mediaProfile', fn ($profile) => $profile->where('availability_status', $this->availability)));
@@ -152,8 +156,11 @@ class MediaExplorer extends Component
             ->sortBy('display_name')
             ->values();
 
+        $offerings = $query->paginate(9);
+        $offerings->setCollection(collect(app(PresentMedia::class)->presentMany($offerings->items())));
+
         return view('livewire.media-explorer', [
-            'offerings' => $query->paginate(9)->through(fn (Product $product): MediaOffer => new MediaOffer($product)),
+            'offerings' => $offerings,
             'channels' => $channels,
             'locations' => $locations,
             'owners' => $owners,

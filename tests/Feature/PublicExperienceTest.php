@@ -294,16 +294,33 @@ class PublicExperienceTest extends TestCase
         $this->createMediaOffer([
             'name' => 'Owner Billboard',
             'slug' => 'owner-billboard',
+            'is_featured' => true,
         ], [
             'medium' => 'Outdoor',
             'media_owner_party_id' => $owner->id,
+            'channel_label' => 'Test Billboard Channel',
+            'location_label' => 'Test Billboard Location',
+            'pricing_mode' => 'fixed',
+            'price_from' => 1200,
         ]);
+
+        $this->createMediaOffer(['name' => 'Unowned Billboard', 'slug' => 'unowned-billboard'], ['media_owner_party_id' => null]);
 
         Livewire::test(MediaExplorer::class)
             ->set('owner', 'test-media-owner')
             ->assertSee('Owner Billboard')
+            ->assertSee('Test Media Owner')
+            ->assertSee('Test Billboard Channel')
+            ->assertSee('Test Billboard Location')
+            ->assertSee('Indicative from RM 1,200')
+            ->assertSee('Featured')
+            ->assertDontSee('Unowned Billboard')
             ->set('platform', 'digital')
-            ->assertDontSee('Owner Billboard');
+            ->assertDontSee('Owner Billboard')
+            ->set('platform', 'all')
+            ->set('owner', 'unknown-owner')
+            ->assertDontSee('Owner Billboard')
+            ->assertDontSee('Unowned Billboard');
     }
 
     public function test_quote_builder_creates_a_request_not_a_booking(): void

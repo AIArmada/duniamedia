@@ -11,7 +11,6 @@ use App\Features\Catalog\Models\MediaProfile;
 use App\Features\Catalog\Models\RateCardAsset;
 use App\Features\Catalog\Support\MediaOffer;
 use App\Features\Catalog\Support\RateCardPresenter;
-use App\Features\Identity\Api\PartySummary;
 use App\Features\Identity\Api\ResolvesParties;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -154,7 +153,7 @@ final readonly class PresentMedia implements PresentsMedia
      * @param  iterable<Product>  $products
      * @return list<MediaOfferView>
      */
-    private function presentMany(iterable $products): array
+    public function presentMany(iterable $products): array
     {
         $products = collect($products);
 
@@ -162,7 +161,7 @@ final readonly class PresentMedia implements PresentsMedia
             return [];
         }
 
-        $profiles = MediaProfile::query()->whereIn('product_id', $products->pluck('id')->all())->get()->keyBy('product_id');
+        $profiles = MediaProfile::query()->whereIn('product_id', $products->pluck('id')->unique()->values()->all())->get()->keyBy('product_id');
         $ownerIds = [];
 
         foreach ($products as $product) {
@@ -174,7 +173,7 @@ final readonly class PresentMedia implements PresentsMedia
             }
         }
 
-        $sellers = $this->parties->summariesByIds(...array_values($ownerIds));
+        $sellers = $this->parties->displayNamesByIds(...array_values($ownerIds));
         $views = [];
 
         foreach ($products as $product) {
@@ -254,7 +253,7 @@ final readonly class PresentMedia implements PresentsMedia
     }
 
     /**
-     * @param  array<string, PartySummary>  $sellers
+     * @param  array<string, string>  $sellers
      */
     private function present(Product $product, array $sellers): MediaOfferView
     {
@@ -283,7 +282,7 @@ final readonly class PresentMedia implements PresentsMedia
             priceFrom: $profile?->price_from === null ? null : (float) $profile->price_from,
             availabilityStatus: $profile?->availability_status,
             verifiedAt: $profile?->verified_at?->toIso8601String(),
-            sellerName: $seller?->displayName,
+            sellerName: $seller,
             sellerId: $ownerId,
             imageUrl: $media->displayImage(),
             specifications: $specifications,
