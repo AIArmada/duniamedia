@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use AIArmada\Products\Models\Product;
 use App\Features\Clients\Api\ListsCampaigns;
 use App\Features\Clients\Models\Campaign;
+use App\Features\Clients\Models\Project;
 use App\Features\Creators\Api\ListsCreators;
 use App\Features\Creators\Models\CreatorProfile;
 use App\Features\Identity\Api\ListsParties;
@@ -90,9 +91,22 @@ class AdminPanelTest extends TestCase
         foreach ([$first, $second] as $party) {
             CreatorProfile::factory()->create(['creator_party_id' => $party->id]);
             Quote::factory()->create(['buyer_party_id' => $party->id]);
+            Campaign::query()->create([
+                'client_party_id' => $party->id,
+                'advertiser_party_id' => $party->id,
+                'name' => 'Campaign '.$party->id,
+                'campaign_code' => $party->id,
+                'slug' => $party->id,
+            ]);
+            Project::query()->create([
+                'client_party_id' => $party->id,
+                'project_name' => 'Project '.$party->id,
+                'project_code' => $party->id,
+                'slug' => $party->id,
+            ]);
         }
 
-        foreach (['/admin/creator-profiles', '/admin/quotes'] as $path) {
+        foreach (['/admin/creator-profiles', '/admin/quotes', '/admin/campaigns', '/admin/projects'] as $path) {
             DB::flushQueryLog();
             DB::enableQueryLog();
 
@@ -105,6 +119,10 @@ class AdminPanelTest extends TestCase
             }
 
             $this->assertCount(1, $queries, $path);
+        }
+
+        foreach (['/admin/creator-profiles', '/admin/campaigns', '/admin/projects'] as $path) {
+            $this->get($path.'?search=alpha%20media%20party')->assertOk()->assertSee('Alpha Media Party')->assertDontSee('Beta Media Party');
         }
     }
 

@@ -7,7 +7,9 @@ namespace App\Features\Clients\EntryPoints\Filament;
 use App\Features\Clients\EntryPoints\Filament\CampaignResource\Pages;
 use App\Features\Clients\Models\Campaign;
 use App\Features\Identity\Api\ListsParties;
+use App\Features\Identity\Api\ResolvesParties;
 use App\Shared\Filament\HasResourcePermissions;
+use App\Shared\Filament\PageRecordLabels;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\DateTimePicker;
@@ -20,6 +22,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class CampaignResource extends Resource
 {
@@ -63,7 +66,9 @@ class CampaignResource extends Resource
     {
         return $table->columns([
             TextColumn::make('name')->sortable()->searchable(),
-            TextColumn::make('client.display_name')->label('Client')->sortable()->searchable(),
+            TextColumn::make('client_party_id')->label('Client')
+                ->state(PageRecordLabels::using('client_party_id', fn (string ...$ids): array => app(ResolvesParties::class)->displayNamesByIds(...$ids), '—'))
+                ->searchable(query: fn (Builder $query, string $search): Builder => $query->whereIn('client_party_id', app(ResolvesParties::class)->searchIds('%'.$search.'%'))),
             TextColumn::make('service.name')->label('Service')->sortable()->searchable(),
             TextColumn::make('medium')->sortable()->searchable(),
             TextColumn::make('channel_label')->sortable()->searchable(),

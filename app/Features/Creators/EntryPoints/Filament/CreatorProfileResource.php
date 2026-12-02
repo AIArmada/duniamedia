@@ -21,6 +21,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class CreatorProfileResource extends Resource
 {
@@ -63,7 +64,8 @@ class CreatorProfileResource extends Resource
     public static function table(Table $table): Table
     {
         return $table->columns([
-            TextColumn::make('creator_party_id')->label('Creator')->state(PageRecordLabels::using('creator_party_id', fn (string ...$ids): array => app(ResolvesParties::class)->displayNamesByIds(...$ids), '—'))->searchable(),
+            TextColumn::make('creator_party_id')->label('Creator')->state(PageRecordLabels::using('creator_party_id', fn (string ...$ids): array => app(ResolvesParties::class)->displayNamesByIds(...$ids), '—'))
+                ->searchable(query: fn (Builder $query, string $search): Builder => $query->whereIn('creator_party_id', app(ResolvesParties::class)->searchIds('%'.$search.'%'))),
             TextColumn::make('social_platform')->sortable()->searchable(),
             TextColumn::make('primary_niche')->sortable()->searchable(),
             TextColumn::make('verification_status')->sortable()->searchable(),

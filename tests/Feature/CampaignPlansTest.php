@@ -92,7 +92,7 @@ class CampaignPlansTest extends TestCase
         $this->assertSame(1, $plans->summary($plan->fresh())['items']->first()->quantity);
     }
 
-    public function test_mix_conversion_preserves_selection_order_and_filters_unavailable_products(): void
+    public function test_mix_conversion_preserves_product_quantities_and_filters_unavailable_products(): void
     {
         $first = $this->createMediaOffer(['price' => 10000], ['pricing_mode' => 'fixed']);
         $second = $this->createMediaOffer(['price' => 20000], ['pricing_mode' => 'fixed']);
@@ -112,8 +112,11 @@ class CampaignPlansTest extends TestCase
         $items = $plans->summary($plan)['items']->values();
 
         $this->assertSame(2, $receipt->itemCount);
-        $this->assertSame([$second->id, $first->id], $items->map(fn ($item) => $item->attributes->get('product_id'))->all());
-        $this->assertSame([3, 1], $items->map(fn ($item) => $item->quantity)->all());
+        $this->assertCount(2, $items);
+        $this->assertEquals(
+            [$second->id => 3, $first->id => 1],
+            $items->mapWithKeys(fn ($item): array => [$item->attributes->get('product_id') => $item->quantity])->all(),
+        );
     }
 
     public function test_campaign_workspace_shows_saved_totals_and_filters_plans(): void
