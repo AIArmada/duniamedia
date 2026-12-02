@@ -28,15 +28,12 @@ final readonly class CreateCampaignPlanFromMix implements CreatesCampaignPlans
         $selection = [];
 
         foreach ($items as $item) {
-            $productId = $item['product_id'];
-            $quantity = max(1, (int) ($item['quantity'] ?? 1));
-
-            if ($productId === '' || ! $this->media->contains($productId)) {
-                continue;
-            }
-
-            $selection[$productId] = $quantity;
+            $selection[$item['product_id']] = max(1, (int) ($item['quantity'] ?? 1));
         }
+
+        $views = collect($this->media->views(array_keys($selection)))->keyBy('id');
+        $products = Product::query()->whereKey($views->keys()->all())->get()->keyBy('id');
+        $selection = array_intersect_key($selection, $views->all(), $products->all());
 
         if ($selection === []) {
             throw new InvalidArgumentException('A campaign plan requires at least one active catalogue offering.');
@@ -45,13 +42,7 @@ final readonly class CreateCampaignPlanFromMix implements CreatesCampaignPlans
         $plan = $this->plans->create($name, $metadata);
 
         foreach ($selection as $productId => $quantity) {
-            $product = Product::query()->find($productId);
-
-            if ($product === null) {
-                continue;
-            }
-
-            $this->plans->addOffering($plan, $product, $quantity);
+            $this->plans->addPresentedOffering($plan, $products[$productId], $views[$productId], $quantity);
         }
 
         if ($discount !== null && $discount['name'] !== '') {

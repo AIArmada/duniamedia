@@ -21,13 +21,8 @@ final readonly class UpdateAdvisorShortlist
      */
     public function handle(AdvisorSession $session, ?string $scenarioKey, array $productIds, array $services): AdvisorSession
     {
-        $valid = [];
-
-        foreach ($productIds as $productId) {
-            if ($this->media->contains($productId) && ! in_array($productId, $valid, true)) {
-                $valid[] = $productId;
-            }
-        }
+        $ids = array_values(array_unique($productIds));
+        $valid = array_values(array_intersect($ids, $this->media->availableIds(...$ids)));
 
         $serviceSlugs = [];
 

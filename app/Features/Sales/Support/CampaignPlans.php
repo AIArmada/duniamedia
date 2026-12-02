@@ -10,6 +10,7 @@ use AIArmada\Cart\Facades\Cart;
 use AIArmada\Cart\Features\LiveCart\Models\CartModel;
 use AIArmada\Cart\Support\CartIdentifierResolver;
 use AIArmada\Products\Models\Product;
+use App\Features\Catalog\Api\MediaOfferView;
 use App\Features\Catalog\Api\PresentsMedia;
 use App\Features\Catalog\Api\PresentsRateLines;
 use App\Features\Catalog\Api\RateLineView;
@@ -79,10 +80,23 @@ class CampaignPlans
     {
         $offer = app(PresentsMedia::class)->view($product->id);
 
+        if ($offer === null) {
+            throw new InvalidArgumentException('Only active catalogue offerings can be added to a plan.');
+        }
+
+        $this->addPresentedOffering($plan, $product, $offer, $quantity);
+    }
+
+    public function addPresentedOffering(CartModel $plan, Product $product, MediaOfferView $offer, int $quantity): void
+    {
+        if ($product->id !== $offer->id) {
+            throw new InvalidArgumentException('The catalogue offering does not match the product.');
+        }
+
         Cart::getCartInstance($plan->instance)->addBuyable($product, $quantity, [
-            'image' => $offer?->imageUrl,
-            'medium' => $offer?->medium,
-            'location' => $offer?->locationLabel,
+            'image' => $offer->imageUrl,
+            'medium' => $offer->medium,
+            'location' => $offer->locationLabel,
         ]);
     }
 

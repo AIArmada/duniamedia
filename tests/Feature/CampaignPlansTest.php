@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use AIArmada\Cart\Features\LiveCart\Models\CartModel;
 use App\Features\Identity\Models\Party;
 use App\Features\Identity\Models\User;
+use App\Features\Sales\Api\CreatesCampaignPlans;
 use App\Features\Sales\EntryPoints\Livewire\CampaignPlanBuilder;
 use App\Features\Sales\EntryPoints\Livewire\CampaignPlans;
 use App\Features\Sales\EntryPoints\Livewire\QuoteBuilder;
@@ -89,6 +90,30 @@ class CampaignPlansTest extends TestCase
             ->assertStatus(422);
 
         $this->assertSame(1, $plans->summary($plan->fresh())['items']->first()->quantity);
+    }
+
+    public function test_mix_conversion_preserves_selection_order_and_filters_unavailable_products(): void
+    {
+        $first = $this->createMediaOffer(['price' => 10000], ['pricing_mode' => 'fixed']);
+        $second = $this->createMediaOffer(['price' => 20000], ['pricing_mode' => 'fixed']);
+        $inactive = $this->createMediaOffer(['status' => 'draft']);
+
+        $receipt = app(CreatesCampaignPlans::class)->createFromOfferings('Mixed campaign', [
+            ['product_id' => $second->id, 'quantity' => 2],
+            ['product_id' => $inactive->id, 'quantity' => 1],
+            ['product_id' => 'invalid-uuid', 'quantity' => 1],
+            ['product_id' => $first->id, 'quantity' => 1],
+            ['product_id' => $second->id, 'quantity' => 3],
+        ]);
+
+        $plans = app(PlanService::class);
+        $plan = $plans->find($receipt->instance);
+        $this->assertNotNull($plan);
+        $items = $plans->summary($plan)['items']->values();
+
+        $this->assertSame(2, $receipt->itemCount);
+        $this->assertSame([$second->id, $first->id], $items->map(fn ($item) => $item->attributes->get('product_id'))->all());
+        $this->assertSame([3, 1], $items->map(fn ($item) => $item->quantity)->all());
     }
 
     public function test_campaign_workspace_shows_saved_totals_and_filters_plans(): void

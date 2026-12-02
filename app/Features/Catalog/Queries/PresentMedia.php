@@ -25,6 +25,10 @@ final readonly class PresentMedia implements PresentsMedia
 
     public function view(string $productId): ?MediaOfferView
     {
+        if (! Str::isUuid($productId)) {
+            return null;
+        }
+
         $product = $this->baseQuery()->find($productId);
 
         return $product === null ? null : $this->presentMany([$product])[0];
@@ -43,7 +47,7 @@ final readonly class PresentMedia implements PresentsMedia
      */
     public function views(iterable $productIds): array
     {
-        $ids = is_array($productIds) ? $productIds : iterator_to_array($productIds, false);
+        $ids = array_values(array_filter(is_array($productIds) ? $productIds : iterator_to_array($productIds, false), Str::isUuid(...)));
 
         if ($ids === []) {
             return [];

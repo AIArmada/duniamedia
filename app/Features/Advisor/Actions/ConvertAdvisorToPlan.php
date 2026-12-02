@@ -44,27 +44,22 @@ final readonly class ConvertAdvisorToPlan
      */
     public function activeProductIds(AdvisorSession $session): array
     {
-        $ids = [];
+        $ids = array_values(array_unique(array_filter(
+            is_array($session->customized_product_ids) ? $session->customized_product_ids : [],
+            'is_string',
+        )));
+        $active = array_values(array_intersect($ids, $this->media->availableIds(...$ids)));
 
-        foreach (is_array($session->customized_product_ids) ? $session->customized_product_ids : [] as $productId) {
-            if (is_string($productId) && $this->media->contains($productId)) {
-                $ids[] = $productId;
-            }
+        if ($active !== []) {
+            return $active;
         }
 
-        if ($ids !== []) {
-            return array_values(array_unique($ids));
-        }
+        $ids = array_values(array_unique(array_filter(
+            array_column($this->scenarioLines($session), 'product_id'),
+            'is_string',
+        )));
 
-        foreach ($this->scenarioLines($session) as $line) {
-            $productId = $line['product_id'] ?? null;
-
-            if (is_string($productId) && $this->media->contains($productId)) {
-                $ids[] = $productId;
-            }
-        }
-
-        return array_values(array_unique($ids));
+        return array_values(array_intersect($ids, $this->media->availableIds(...$ids)));
     }
 
     private function planName(AdvisorSession $session): string
