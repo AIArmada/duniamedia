@@ -8,10 +8,12 @@ use AIArmada\Cart\Features\LiveCart\Models\CartModel;
 use AIArmada\Products\Models\Product;
 use App\Features\Catalog\Api\PresentsMedia;
 use App\Features\Sales\Support\CampaignPlans as PlanService;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 class CampaignPlanBuilder extends Component
 {
+    #[Locked]
     public string $instance;
 
     public string $name = '';
@@ -60,6 +62,8 @@ class CampaignPlanBuilder extends Component
 
     public function updateQuantity(string $itemId, int $quantity): void
     {
+        abort_unless($quantity >= 1 && $quantity <= 10000, 422);
+
         app(PlanService::class)->updateQuantity($this->plan(), $itemId, $quantity);
     }
 

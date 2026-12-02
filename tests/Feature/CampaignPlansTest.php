@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use AIArmada\Cart\Features\LiveCart\Models\CartModel;
+use App\Features\Identity\Models\User;
 use App\Features\Identity\Models\Party;
 use App\Features\Sales\EntryPoints\Livewire\CampaignPlanBuilder;
 use App\Features\Sales\EntryPoints\Livewire\CampaignPlans;
@@ -32,6 +33,54 @@ class CampaignPlansTest extends TestCase
         $this->assertDatabaseCount('carts', 2);
         $this->assertSame(1, CartModel::query()->where('metadata->name', 'Ramadan awareness')->count());
         $this->assertSame(2, CartModel::query()->count());
+    }
+
+    public function test_campaign_workspace_excludes_other_cart_instances_and_other_users(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $plans = app(PlanService::class);
+        $plan = $plans->create('Own campaign plan');
+
+        $ordinary = CartModel::query()->create([
+            'identifier' => $plans->identifier(),
+            'instance' => 'default',
+            'metadata' => ['name' => 'Ordinary shopping cart'],
+        ]);
+        $otherUser = User::factory()->create();
+        $foreign = CartModel::query()->create([
+            'identifier' => (string) $otherUser->getAuthIdentifier(),
+            'instance' => 'plan-foreign',
+            'metadata' => ['name' => 'Foreign campaign plan'],
+        ]);
+
+        $this->assertSame([$plan->id], $plans->all()->modelKeys());
+        $this->assertNull($plans->find($ordinary->instance));
+        $this->assertNull($plans->find($foreign->instance));
+
+        Livewire::test(CampaignPlans::class)
+            ->assertSee('Own campaign plan')
+            ->assertDontSee('Ordinary shopping cart')
+            ->assertDontSee('Foreign campaign plan')
+            ->call('delete', $ordinary->instance)
+            ->assertStatus(404);
+
+        $this->assertDatabaseHas('carts', ['id' => $ordinary->id]);
+        $this->assertDatabaseHas('carts', ['id' => $foreign->id]);
+    }
+
+    public function test_campaign_builder_rejects_quantities_outside_the_proposal_limit(): void
+    {
+        $offering = $this->createMediaOffer(['price' => 100000], ['pricing_mode' => 'fixed']);
+        $plans = app(PlanService::class);
+        $plan = $plans->create('Bounded campaign plan');
+        $plans->addOffering($plan, $offering);
+        $itemId = $plans->summary($plan)['items']->first()->id;
+
+        Livewire::test(CampaignPlanBuilder::class, ['instance' => $plan->instance])
+            ->call('updateQuantity', $itemId, 10001)
+            ->assertStatus(422);
+
+        $this->assertSame(1, $plans->summary($plan->fresh())['items']->first()->quantity);
     }
 
     public function test_campaign_workspace_shows_saved_totals_and_filters_plans(): void

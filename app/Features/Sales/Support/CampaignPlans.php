@@ -31,7 +31,7 @@ class CampaignPlans
      */
     public function all(): Collection
     {
-        return $this->query()->orderByDesc('updated_at')->get();
+        return $this->query()->orderByDesc('updated_at')->orderBy('id')->get();
     }
 
     public function find(string $instance): ?CartModel
@@ -167,6 +167,7 @@ class CampaignPlans
     {
         return CartModel::query()
             ->where('identifier', $this->identifier())
+            ->where('instance', 'like', 'plan-%')
             ->whereNull('checked_out_at');
     }
 }
