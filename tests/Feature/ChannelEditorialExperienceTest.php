@@ -91,7 +91,7 @@ class ChannelEditorialExperienceTest extends TestCase
 
         foreach (MediaProperty::query()->where('is_public', true)->orderBy('slug')->get() as $property) {
             $response = $this->get(route('media.channel.show', $property->slug))->assertOk();
-            $channel = MediaDirectory::channelData($property->slug);
+            $channel = MediaDirectory::channelData($property);
             $this->assertNotNull($channel);
             $visual = ChannelEditorial::for($channel, $property->hero_path);
             $this->assertTrue($visual['curated'], $property->slug);
@@ -111,7 +111,7 @@ class ChannelEditorialExperienceTest extends TestCase
                 ->assertSee('Rates & packages')
                 ->assertDontSee('.pdf', false);
 
-            $sections = RateCardPresenter::forChannel($property->id);
+            $sections = RateCardPresenter::forChannel($property);
 
             foreach ($sections as $section) {
                 $response->assertSee($section['title'])
@@ -171,14 +171,14 @@ class ChannelEditorialExperienceTest extends TestCase
         ]);
         $section->channels()->attach($group->id);
 
-        $this->assertSame([], RateCardPresenter::forChannel($channel->id));
-        $this->assertSame([], RateCardPresenter::forChannel($group->id));
+        $this->assertSame([], RateCardPresenter::forChannel($channel));
+        $this->assertSame([], RateCardPresenter::forChannel($group));
 
         $group->update(['is_public' => true]);
-        $this->assertSame([$section->id], array_column(RateCardPresenter::forChannel($channel->id), 'id'));
+        $this->assertSame([$section->id], array_column(RateCardPresenter::forChannel($channel), 'id'));
 
         $channel->update(['is_public' => false]);
-        $this->assertSame([], RateCardPresenter::forChannel($channel->id));
+        $this->assertSame([], RateCardPresenter::forChannel($channel));
     }
 
     public function test_draft_rate_sections_are_not_exposed_on_public_channel_pages(): void
@@ -187,13 +187,13 @@ class ChannelEditorialExperienceTest extends TestCase
         $this->seed(RateCardContentSeeder::class);
 
         $property = MediaProperty::query()->where('slug', 'star-media-group-988-fm')->firstOrFail();
-        $sections = RateCardPresenter::forChannel($property->id);
+        $sections = RateCardPresenter::forChannel($property);
         $this->assertNotEmpty($sections);
 
         $product = Product::query()->where('slug', '988-fm-2026-radio-digital')->firstOrFail();
         $product->update(['status' => 'draft']);
 
-        $this->assertSame([], RateCardPresenter::forChannel($property->id));
+        $this->assertSame([], RateCardPresenter::forChannel($property));
         $this->get(route('media.channel.show', $property->slug))
             ->assertOk()->assertSee('Request current rates')
             ->assertDontSee(route('offers.show', $product->slug), false);
