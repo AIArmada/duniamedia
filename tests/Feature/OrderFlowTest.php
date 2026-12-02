@@ -264,6 +264,40 @@ class OrderFlowTest extends TestCase
         $this->assertDatabaseCount('bookings', 0);
     }
 
+    public function test_quote_acceptance_rejects_values_outside_persistence_ranges(): void
+    {
+        $seller = Party::factory()->create(['status' => 'active']);
+        PartyRole::query()->create([
+            'party_id' => $seller->id,
+            'role_code' => 'seller',
+            'valid_from' => now()->toDateString(),
+        ]);
+
+        foreach ([
+            ['quantity' => 2147483648, 'unit_price' => 1, 'message' => 'Quote quantity exceeds the supported integer range.'],
+            ['quantity' => 1000, 'unit_price' => '10000000000000.00', 'message' => 'Quote subtotal exceeds the supported integer range.'],
+        ] as $case) {
+            $quote = Quote::factory()->create(['seller_party_id' => $seller->id]);
+            QuoteLine::factory()->create([
+                'quote_id' => $quote->id,
+                'quantity' => $case['quantity'],
+                'unit_price' => $case['unit_price'],
+            ]);
+
+            try {
+                app(AcceptQuote::class)->execute($quote->id, $seller->id);
+                $this->fail('Out-of-range quote must not create an order.');
+            } catch (\RuntimeException $exception) {
+                $this->assertSame($case['message'], $exception->getMessage());
+            }
+
+            $this->assertNull($quote->fresh()->order_id);
+        }
+
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('bookings', 0);
+    }
+
     public function test_quote_acceptance_rejects_negative_prices_and_missing_products(): void
     {
         $seller = Party::factory()->create(['status' => 'active']);

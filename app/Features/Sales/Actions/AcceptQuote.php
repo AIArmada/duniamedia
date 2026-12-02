@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Sales\Actions;
 
+use AIArmada\Cart\Support\CartMoney;
 use AIArmada\Orders\Features\Lifecycle\Actions\CreateOrder;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Tax\Contracts\TaxCalculatorInterface;
@@ -57,11 +58,15 @@ final readonly class AcceptQuote
             foreach ($quote->lines as $line) {
                 $quantity = (int) $line->quantity;
 
-                if ($quantity < 1 || (float) $line->quantity !== (float) $quantity) {
+                if ($quantity < 1 || $line->quantity !== $quantity.'.000') {
                     throw new RuntimeException('Quote quantities must be positive whole numbers.');
                 }
 
-                $unitPrice = (int) round(((float) $line->unit_price) * 100);
+                if ($quantity > 2147483647) {
+                    throw new RuntimeException('Quote quantity exceeds the supported integer range.');
+                }
+
+                $unitPrice = CartMoney::minorFromDecimal($line->unit_price, 'MYR');
 
                 if ($unitPrice < 0) {
                     throw new RuntimeException('Quote line prices cannot be negative.');
@@ -71,7 +76,7 @@ final readonly class AcceptQuote
                     throw new RuntimeException('A quoted product no longer exists.');
                 }
 
-                if ($unitPrice > intdiv(PHP_INT_MAX - $subtotal, $quantity)) {
+                if ($unitPrice > intdiv(999999999999999999 - $subtotal, $quantity)) {
                     throw new RuntimeException('Quote subtotal exceeds the supported integer range.');
                 }
 
@@ -120,7 +125,7 @@ final readonly class AcceptQuote
                 'status' => 'pending',
                 'currency_code' => $quote->currency_code ?: 'MYR',
                 'booked_at' => now(),
-                'net_amount' => $subtotal / 100,
+                'net_amount' => CartMoney::decimalFromMinor($subtotal, 'MYR'),
             ]);
 
             $records = [];
