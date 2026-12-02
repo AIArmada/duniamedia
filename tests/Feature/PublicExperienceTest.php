@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Features\Advisor\EntryPoints\Livewire\MediaAdvisor;
 use App\Features\Catalog\EntryPoints\Livewire\MediaExplorer;
 use App\Features\Catalog\Support\MediaDirectory;
+use App\Features\Clients\Api\ListsCampaigns;
 use App\Features\Clients\EntryPoints\Livewire\WorkExplorer;
 use App\Features\Clients\Models\Campaign;
 use App\Features\Clients\Support\ClientWork;
@@ -83,6 +84,49 @@ class PublicExperienceTest extends TestCase
         }
 
         $this->assertCount(1, $nameQueries);
+    }
+
+    public function test_campaign_search_and_recent_reads_project_public_fields(): void
+    {
+        $party = Party::factory()->create(['display_name' => 'Projection Test Client']);
+        $campaign = Campaign::query()->create([
+            'client_party_id' => $party->id,
+            'advertiser_party_id' => $party->id,
+            'name' => 'Projection campaign',
+            'campaign_code' => 'projection-campaign',
+            'slug' => 'projection-campaign',
+            'summary' => 'A public campaign summary',
+            'starts_on' => '2026-03-10',
+            'published_at' => now(),
+        ]);
+
+        $campaigns = app(ListsCampaigns::class);
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        try {
+            $this->assertSame([], $campaigns->search('projection', 0));
+            $this->assertSame([], $campaigns->recent(0));
+            $this->assertSame([], DB::getQueryLog());
+
+            $search = $campaigns->search('projection test client', 1);
+            $recent = $campaigns->recent(1);
+            $reads = array_values(array_filter(DB::getQueryLog(), fn (array $query): bool => str_contains(strtolower($query['query']), 'from "campaigns"')));
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+
+        $this->assertCount(2, $reads);
+        foreach ($reads as $read) {
+            $this->assertStringNotContainsString('select *', strtolower($read['query']));
+        }
+
+        $this->assertSame($campaign->id, $search[0]['id']);
+        $this->assertSame($campaign->id, $recent[0]['id']);
+        $this->assertSame($party->id, $search[0]['client_id']);
+        $this->assertSame('A public campaign summary', $recent[0]['description']);
+        $this->assertSame(2026, $recent[0]['year']);
     }
 
     public function test_work_explorer_filters_complete_calendar_years(): void

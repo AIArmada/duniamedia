@@ -21,6 +21,10 @@ final readonly class SearchCampaigns implements ListsCampaigns
      */
     public function search(string $query, int $limit = 8): array
     {
+        if ($limit <= 0) {
+            return [];
+        }
+
         $like = '%'.$query.'%';
         $clientIds = $this->parties->searchIds($like);
 
@@ -36,7 +40,7 @@ final readonly class SearchCampaigns implements ListsCampaigns
             ->orderByDesc('starts_on')
             ->orderBy('id')
             ->limit($limit)
-            ->get()
+            ->get(['id', 'name', 'summary', 'medium', 'channel_label', 'starts_on', 'client_party_id'])
             ->map(fn (Campaign $campaign): array => [
                 'id' => $campaign->id,
                 'title' => $campaign->name,
@@ -58,12 +62,16 @@ final readonly class SearchCampaigns implements ListsCampaigns
      */
     public function recent(int $limit = 12): array
     {
+        if ($limit <= 0) {
+            return [];
+        }
+
         $campaigns = Campaign::query()
             ->published()
             ->orderByDesc('starts_on')
             ->orderBy('id')
             ->limit($limit)
-            ->get();
+            ->get(['id', 'name', 'summary', 'medium', 'channel_label', 'starts_on', 'client_party_id']);
 
         $recent = [];
 
