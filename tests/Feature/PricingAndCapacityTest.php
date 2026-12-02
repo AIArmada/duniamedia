@@ -92,18 +92,17 @@ class PricingAndCapacityTest extends TestCase
             'product_id' => $product->id,
             'name' => 'Media',
             'unit_code' => 'spot',
-            'unit_price' => 0.29,
+            'unit_price_minor' => 29,
             'quantity' => 3,
             'rate_entry_id' => null,
         ];
         $request = app(RequestQuote::class);
 
         foreach ([
-            ['unit_price' => -0.01],
+            ['unit_price_minor' => -1],
             ['quantity' => 0],
             ['quantity' => 2147483648],
-            ['unit_price' => INF],
-            ['unit_price' => 10000000000000.0, 'quantity' => 1000],
+            ['unit_price_minor' => 1000000000000000, 'quantity' => 1000],
         ] as $invalid) {
             try {
                 $request->handle(['name' => 'Invalid Buyer'], $seller->id, 'Invalid quote', null, [$invalid + $line]);
@@ -116,7 +115,7 @@ class PricingAndCapacityTest extends TestCase
         $this->assertDatabaseCount('quotes', 0);
         $this->assertDatabaseCount('enquiries', 0);
 
-        $reference = $request->handle(['name' => 'Precise Buyer'], $seller->id, 'Precise quote', null, [$line, ['unit_price' => 0.07, 'quantity' => 2] + $line]);
+        $reference = $request->handle(['name' => 'Precise Buyer'], $seller->id, 'Precise quote', null, [$line, ['unit_price_minor' => 7, 'quantity' => 2] + $line]);
         $quote = Quote::query()->where('quote_number', $reference)->firstOrFail();
 
         $this->assertSame('1.01', $quote->subtotal_amount);
@@ -131,7 +130,7 @@ class PricingAndCapacityTest extends TestCase
             'product_id' => $product->id,
             'name' => 'Media '.$index,
             'unit_code' => 'spot',
-            'unit_price' => 25.0,
+            'unit_price_minor' => 2500,
             'quantity' => 2,
             'rate_entry_id' => null,
         ], range(1, 25));

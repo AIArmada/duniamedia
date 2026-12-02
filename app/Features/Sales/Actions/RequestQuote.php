@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\Sales\Actions;
 
-use AIArmada\Cart\Support\CartMoney;
 use App\Features\Identity\Api\ManagesParties;
 use App\Features\Sales\Models\Enquiry;
 use App\Features\Sales\Models\Quote;
@@ -19,7 +18,7 @@ final readonly class RequestQuote
 
     /**
      * @param  array{name: string, email?: string|null, phone?: string|null, company?: string|null}  $buyer
-     * @param  list<array{product_id: string, name: string, unit_code: ?string, unit_price: float, quantity: int, rate_entry_id: ?string}>  $lines
+     * @param  list<array{product_id: string, name: string, unit_code: ?string, unit_price_minor: int, quantity: int, rate_entry_id: ?string}>  $lines
      * @param  list<string>  $addons
      * @param  array<string, mixed>  $campaign
      */
@@ -38,13 +37,11 @@ final readonly class RequestQuote
 
         foreach ($lines as $index => $line) {
             $quantity = $line['quantity'];
-            $price = $line['unit_price'];
+            $minor = $line['unit_price_minor'];
 
-            if ($quantity < 1 || $quantity > 2147483647 || ! is_finite($price) || $price < 0 || $price >= 10000000000000000) {
+            if ($quantity < 1 || $quantity > 2147483647 || $minor < 0) {
                 throw new InvalidArgumentException('Quote line quantity or price is outside the supported range.');
             }
-
-            $minor = CartMoney::minorFromDecimal((string) $price, 'MYR');
 
             if ($minor > intdiv(999999999999999999 - $subtotal, $quantity)) {
                 throw new InvalidArgumentException('Quote subtotal exceeds the supported integer range.');
@@ -54,8 +51,8 @@ final readonly class RequestQuote
             $subtotal += $total;
             $allPublic = $allPublic && $minor > 0;
             $amounts[$index] = [
-                'unit_price' => CartMoney::decimalFromMinor($minor, 'MYR'),
-                'line_total' => CartMoney::decimalFromMinor($total, 'MYR'),
+                'unit_price' => sprintf('%d.%02d', intdiv($minor, 100), $minor % 100),
+                'line_total' => sprintf('%d.%02d', intdiv($total, 100), $total % 100),
             ];
         }
 
@@ -84,7 +81,7 @@ final readonly class RequestQuote
                 'price_visibility' => 'private',
                 'notes' => 'Indicative only; subject to media-owner confirmation.',
                 'valid_until' => now()->addDays(14)->toDateString(),
-                'subtotal_amount' => $allPublic ? CartMoney::decimalFromMinor($subtotal, 'MYR') : '0.00',
+                'subtotal_amount' => $allPublic ? sprintf('%d.%02d', intdiv($subtotal, 100), $subtotal % 100) : '0.00',
             ]);
 
             $records = [];

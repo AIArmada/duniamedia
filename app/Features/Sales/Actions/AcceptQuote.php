@@ -125,7 +125,7 @@ final readonly class AcceptQuote
                 'status' => 'pending',
                 'currency_code' => $quote->currency_code ?: 'MYR',
                 'booked_at' => now(),
-                'net_amount' => CartMoney::decimalFromMinor($subtotal, 'MYR'),
+                'net_amount' => sprintf('%d.%02d', intdiv($subtotal, 100), $subtotal % 100),
             ]);
 
             $records = [];

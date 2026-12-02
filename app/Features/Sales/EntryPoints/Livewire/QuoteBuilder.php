@@ -212,7 +212,7 @@ class QuoteBuilder extends Component
                     'name' => $item->name,
                     'unit_code' => $rateLine ? $rateLine->unit : ($details['prices'][$id]['unit_code'] ?? null),
                     'quantity' => (int) $item->quantity,
-                    'unit_price' => ($rateLine || ($details['prices'][$id]['publicly_priced'] ?? false)) ? $item->price / 100 : 0,
+                    'unit_price_minor' => ($rateLine || ($details['prices'][$id]['publicly_priced'] ?? false)) ? $item->price : 0,
                     'rate_entry_id' => $rateEntryId,
                 ];
             }
