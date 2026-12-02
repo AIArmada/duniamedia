@@ -62,6 +62,19 @@ final readonly class AcceptQuote
                 }
 
                 $unitPrice = (int) round(((float) $line->unit_price) * 100);
+
+                if ($unitPrice < 0) {
+                    throw new RuntimeException('Quote line prices cannot be negative.');
+                }
+
+                if ($line->product_id !== null && $line->product === null) {
+                    throw new RuntimeException('A quoted product no longer exists.');
+                }
+
+                if ($unitPrice > intdiv(PHP_INT_MAX - $subtotal, $quantity)) {
+                    throw new RuntimeException('Quote subtotal exceeds the supported integer range.');
+                }
+
                 $subtotal += $unitPrice * $quantity;
 
                 $items[] = [
@@ -76,6 +89,10 @@ final readonly class AcceptQuote
             }
 
             $tax = $this->tax->calculateTax($subtotal, 'sst-8')->taxAmount;
+
+            if ($tax > PHP_INT_MAX - $subtotal) {
+                throw new RuntimeException('Quote total exceeds the supported integer range.');
+            }
 
             $order = $this->orders->execute(
                 orderData: [

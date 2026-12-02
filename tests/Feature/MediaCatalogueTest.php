@@ -315,6 +315,7 @@ class MediaCatalogueTest extends TestCase
             $this->assertSame([], $catalogue->assets('invalid'));
             $this->assertSame([], $catalogue->rateSections('invalid'));
             $this->assertSame([], $catalogue->contentBlocks('invalid'));
+            $this->assertSame([], $catalogue->similar('invalid', 5));
             $this->assertSame([], DB::getQueryLog());
         } finally {
             DB::disableQueryLog();

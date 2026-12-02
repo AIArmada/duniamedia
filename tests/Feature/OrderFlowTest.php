@@ -213,6 +213,36 @@ class OrderFlowTest extends TestCase
         $this->assertDatabaseCount('bookings', 0);
     }
 
+    public function test_quote_acceptance_rejects_negative_prices_and_missing_products(): void
+    {
+        $seller = Party::factory()->create(['status' => 'active']);
+        PartyRole::query()->create([
+            'party_id' => $seller->id,
+            'role_code' => 'seller',
+            'valid_from' => now()->toDateString(),
+        ]);
+
+        foreach ([
+            ['attributes' => ['unit_price' => -10], 'message' => 'Quote line prices cannot be negative.'],
+            ['attributes' => ['product_id' => (string) \Illuminate\Support\Str::uuid7()], 'message' => 'A quoted product no longer exists.'],
+        ] as $case) {
+            $quote = Quote::factory()->create(['seller_party_id' => $seller->id]);
+            QuoteLine::factory()->create(['quote_id' => $quote->id] + $case['attributes']);
+
+            try {
+                app(AcceptQuote::class)->execute($quote->id, $seller->id);
+                $this->fail('Invalid quote must not create an order.');
+            } catch (\RuntimeException $exception) {
+                $this->assertSame($case['message'], $exception->getMessage());
+            }
+
+            $this->assertNull($quote->fresh()->order_id);
+        }
+
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('bookings', 0);
+    }
+
     public function test_cancelling_an_uncommitted_order_releases_the_held_capacity(): void
     {
         $this->seed(TaxSeeder::class);

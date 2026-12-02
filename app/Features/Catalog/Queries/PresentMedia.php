@@ -93,6 +93,10 @@ final readonly class PresentMedia implements PresentsMedia
      */
     public function similar(string $productId, int $limit, ?array $mediums = null): array
     {
+        if (! Str::isUuid($productId) || $limit <= 0) {
+            return [];
+        }
+
         $products = $this->baseQuery()
             ->whereKeyNot($productId)
             ->when($mediums !== null && $mediums !== [], fn (Builder $query) => $query->whereIn('id', MediaProfile::query()->select('product_id')->whereIn('medium', $mediums)))
