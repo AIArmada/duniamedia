@@ -6,6 +6,7 @@ namespace App\Features\Inventory\Persistence;
 
 use AIArmada\Inventory\Contracts\ScopedCapacityReservationServiceInterface;
 use App\Features\Inventory\Actions\EnsureCapacityPool;
+use App\Features\Inventory\Models\InventoryPool;
 use App\Features\Inventory\Models\InventoryWindow;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -23,7 +24,11 @@ final readonly class WriteInventoryWindows
      */
     public function create(array $attributes): InventoryWindow
     {
-        return InventoryWindow::query()->create($attributes);
+        return DB::transaction(function () use ($attributes): InventoryWindow {
+            InventoryPool::query()->whereKey($attributes['pool_id'])->lockForUpdate()->firstOrFail();
+
+            return InventoryWindow::query()->create($attributes);
+        });
     }
 
     /**
@@ -80,6 +85,10 @@ final readonly class WriteInventoryWindows
             }
 
             $this->reservations->setCapacity($resourceKey, $scopeKey, (int) $window->capacity);
+        }
+
+        if ($window->isDirty('pool_id')) {
+            InventoryPool::query()->whereKey($window->pool_id)->lockForUpdate()->firstOrFail();
         }
 
         $window->save();

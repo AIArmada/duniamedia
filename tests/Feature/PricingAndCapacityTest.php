@@ -22,6 +22,7 @@ use App\Features\Inventory\Api\ListsInventoryWindows;
 use App\Features\Inventory\Api\ReservesCapacity;
 use App\Features\Inventory\Models\InventoryPool;
 use App\Features\Inventory\Models\InventoryWindow;
+use App\Features\Inventory\Persistence\WriteInventoryPools;
 use App\Features\Inventory\Persistence\WriteInventoryWindows;
 use App\Features\Sales\Actions\RequestQuote;
 use App\Features\Sales\EntryPoints\Livewire\QuoteBuilder;
@@ -313,6 +314,56 @@ class PricingAndCapacityTest extends TestCase
         $service->release('resize-capacity-test');
         $this->assertSame(1, $capacity->handle($window)['capacity']);
         $this->assertSame(1, $service->available($keys['resource_key'], $keys['scope_key']));
+    }
+
+    public function test_inventory_pool_identity_cannot_change_while_windows_exist(): void
+    {
+        $pools = app(WriteInventoryPools::class);
+        $windows = app(WriteInventoryWindows::class);
+        $placementId = (string) \Illuminate\Support\Str::uuid7();
+        $pool = $pools->create([
+            'placement_id' => $placementId,
+            'unit_code' => 'spot',
+            'capacity_model' => 'quantity',
+        ]);
+        $window = $windows->create([
+            'pool_id' => $pool->id,
+            'starts_at' => now(),
+            'ends_at' => now()->addMonth(),
+            'capacity' => 3,
+        ]);
+
+        foreach ([
+            fn () => $pools->update($pool, ['placement_id' => (string) \Illuminate\Support\Str::uuid7()]),
+            fn () => $pools->upsert(['id' => $pool->id], ['unit_code' => 'month']),
+            fn () => $pools->update($pool, ['capacity_model' => 'exclusive']),
+            fn () => $pools->delete($pool),
+        ] as $mutation) {
+            try {
+                $mutation();
+                $this->fail('A referenced inventory pool must retain its identity.');
+            } catch (\RuntimeException $exception) {
+                $this->assertSame('An inventory pool with windows cannot be deleted or reassigned.', $exception->getMessage());
+            }
+
+            $this->assertDatabaseHas('inventory_pools', ['id' => $pool->id, 'placement_id' => $placementId, 'unit_code' => 'spot', 'capacity_model' => 'quantity']);
+        }
+
+        $pools->update($pool, ['base_capacity' => 4]);
+        $this->assertDatabaseHas('inventory_pools', ['id' => $pool->id, 'base_capacity' => 4]);
+
+        $windows->delete($window);
+        $pools->delete($pool);
+        $this->assertDatabaseMissing('inventory_pools', ['id' => $pool->id]);
+
+        $this->expectException(\Illuminate\Database\Eloquent\ModelNotFoundException::class);
+
+        $windows->create([
+            'pool_id' => $pool->id,
+            'starts_at' => now(),
+            'ends_at' => now()->addMonth(),
+            'capacity' => 1,
+        ]);
     }
 
     public function test_inventory_window_updates_keep_provisioned_capacity_consistent(): void
