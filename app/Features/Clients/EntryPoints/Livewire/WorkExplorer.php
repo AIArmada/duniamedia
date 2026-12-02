@@ -113,7 +113,7 @@ class WorkExplorer extends Component
             ->orderBy('id');
 
         $total = $query->count();
-        $records = $total === 0 ? (new Campaign)->newCollection() : $query->take($this->limit)->get(['id', 'client_party_id', 'service_id', 'name', 'summary', 'medium', 'channel_label', 'starts_on', 'is_featured', 'campaign_code']);
+        $records = $query->take($this->limit)->get(['id', 'client_party_id', 'service_id', 'name', 'summary', 'medium', 'channel_label', 'starts_on', 'is_featured', 'campaign_code']);
 
         $clients = $directory->summariesByIds(...$records->pluck('client_party_id')->filter()->unique()->all());
 

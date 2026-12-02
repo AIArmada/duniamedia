@@ -60,6 +60,44 @@ class PublicExperienceTest extends TestCase
         $this->assertCount(1, $partyQueries);
     }
 
+    public function test_creator_search_and_active_reads_project_public_fields(): void
+    {
+        $party = Party::factory()->create(['display_name' => 'Projection Test Creator']);
+        $profile = CreatorProfile::factory()->create([
+            'creator_party_id' => $party->id,
+            'slug' => 'projection-test-creator',
+            'bio' => 'Public creator biography',
+        ]);
+        $creators = app(ListsCreators::class);
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        try {
+            $this->assertSame([], $creators->search('projection', 0));
+            $this->assertSame([], $creators->active(0));
+            $this->assertSame([], DB::getQueryLog());
+
+            $search = $creators->search('projection test creator', 1);
+            $active = $creators->active(1);
+            $reads = array_filter(DB::getQueryLog(), fn (array $query): bool => str_contains(strtolower($query['query']), 'from "creator_profiles"'));
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+
+        $this->assertCount(2, $reads);
+        foreach ($reads as $read) {
+            $this->assertStringNotContainsString('select *', strtolower($read['query']));
+        }
+
+        $this->assertSame($profile->id, $search[0]->id);
+        $this->assertSame($profile->id, $active[0]->id);
+        $this->assertSame($party->display_name, $search[0]->name);
+        $this->assertSame('Public creator biography', $active[0]->bio);
+        $this->assertNotEmpty($active[0]->imageUrl);
+    }
+
     public function test_creator_directory_batches_display_names_for_the_current_page(): void
     {
         $first = Party::factory()->create(['display_name' => 'First Directory Creator']);

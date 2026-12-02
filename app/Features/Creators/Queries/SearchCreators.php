@@ -18,6 +18,10 @@ final readonly class SearchCreators implements ListsCreators
     /** @return list<CreatorSummary> */
     public function search(string $query, int $limit = 8): array
     {
+        if ($limit <= 0) {
+            return [];
+        }
+
         $like = '%'.$query.'%';
         $partyIds = $this->parties->searchIds($like);
 
@@ -36,7 +40,7 @@ final readonly class SearchCreators implements ListsCreators
             ->orderBy('id')
             ->limit($limit)
             ->with('media')
-            ->get();
+            ->get(['id', 'creator_party_id', 'slug', 'primary_niche', 'social_platform', 'handle', 'bio', 'is_featured']);
 
         return $this->summaries($profiles);
     }
@@ -44,6 +48,10 @@ final readonly class SearchCreators implements ListsCreators
     /** @return list<CreatorSummary> */
     public function active(int $limit = 12): array
     {
+        if ($limit <= 0) {
+            return [];
+        }
+
         $profiles = CreatorProfile::query()
             ->publiclyListed()
             ->orderByDesc('is_featured')
@@ -51,7 +59,7 @@ final readonly class SearchCreators implements ListsCreators
             ->orderBy('id')
             ->limit($limit)
             ->with('media')
-            ->get();
+            ->get(['id', 'creator_party_id', 'slug', 'primary_niche', 'social_platform', 'handle', 'bio', 'is_featured']);
 
         return $this->summaries($profiles);
     }
@@ -62,6 +70,7 @@ final readonly class SearchCreators implements ListsCreators
         $profiles = CreatorProfile::query()
             ->publiclyListed()
             ->orderBy('slug')
+            ->orderBy('id')
             ->get(['id', 'creator_party_id', 'slug']);
 
         $names = $this->names($profiles);
