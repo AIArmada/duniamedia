@@ -135,7 +135,8 @@ class AdminPanelTest extends TestCase
     {
         $party = Party::factory()->create(['display_name' => 'Selector Creator']);
         $creator = CreatorProfile::factory()->create(['creator_party_id' => $party->id]);
-        $hidden = CreatorProfile::factory()->create(['creator_party_id' => $party->id, 'status' => 'paused']);
+        $hiddenParty = Party::factory()->create(['display_name' => 'Selector Creator Paused']);
+        $hidden = CreatorProfile::factory()->create(['creator_party_id' => $hiddenParty->id, 'status' => 'paused']);
         $campaign = Campaign::query()->create([
             'client_party_id' => $party->id,
             'advertiser_party_id' => $party->id,
