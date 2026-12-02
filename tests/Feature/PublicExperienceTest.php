@@ -14,6 +14,7 @@ use App\Features\Creators\EntryPoints\Livewire\CreatorExplorer;
 use App\Features\Creators\EntryPoints\Livewire\CreatorJoin;
 use App\Features\Creators\Models\CreatorProfile;
 use App\Features\Creators\Persistence\WriteCreatorProfiles;
+use App\Features\Identity\Api\ManagesParties;
 use App\Features\Identity\Models\Party;
 use App\Features\Sales\EntryPoints\Livewire\AssetOwnerForm;
 use App\Features\Sales\EntryPoints\Livewire\ContactForm;
@@ -544,6 +545,37 @@ class PublicExperienceTest extends TestCase
             ->assertSet('submitted', true);
 
         $this->assertDatabaseHas('enquiries', ['source' => 'media_advisor']);
+    }
+
+    public function test_contact_intake_uses_unique_slugs_without_claiming_directory_identifiers(): void
+    {
+        $parties = app(ManagesParties::class);
+        $data = ['name' => 'RA Media Relations', 'company' => 'RA Media Relations'];
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        try {
+            $first = $parties->createWithContact($data);
+            $second = $parties->createWithContact($data);
+            $slugReads = array_filter(DB::getQueryLog(), fn (array $query): bool => str_contains(strtolower($query['query']), 'select') && str_contains(strtolower($query['query']), '"parties"') && str_contains(strtolower($query['query']), '"slug"'));
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+
+        $this->assertSame([], $slugReads);
+        $this->assertNotSame($first->value, $second->value);
+        $slugs = Party::query()->pluck('slug')->all();
+        $this->assertCount(4, $slugs);
+        $this->assertCount(4, array_unique($slugs));
+        foreach ($slugs as $slug) {
+            $this->assertStringStartsWith('intake-ra-media-relations-', $slug);
+        }
+
+        $this->assertDatabaseMissing('parties', ['slug' => 'ra-media-relations']);
+        $this->assertDatabaseCount('organizations', 2);
+        $this->assertDatabaseCount('party_relationships', 2);
     }
 
     public function test_contact_form_saves_a_consented_enquiry(): void
