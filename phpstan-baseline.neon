@@ -108,23 +108,8 @@ parameters:
 			count: 1
 			path: app/Features/Catalog/Persistence/WritePropertyMediaTypes.php
 
-		-
-			message: '#^Access to an undefined property AIArmada\\Products\\Models\\Product\:\:\$mediaProfile\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Features/Catalog/Queries/PresentMedia.php
 
-		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: App\\Features\\Catalog\\Api\\MediaOfferView, Closure\(AIArmada\\Products\\Models\\Product\)\: App\\Features\\Catalog\\Api\\MediaOfferView given\.$#'
-			identifier: argument.type
-			count: 3
-			path: app/Features/Catalog/Queries/PresentMedia.php
 
-		-
-			message: '#^Parameter \#1 \$product of method App\\Features\\Catalog\\Queries\\PresentMedia\:\:present\(\) expects AIArmada\\Products\\Models\\Product, Illuminate\\Database\\Eloquent\\Model given\.$#'
-			identifier: argument.type
-			count: 3
-			path: app/Features/Catalog/Queries/PresentMedia.php
 
 		-
 			message: '#^Relation ''mediaProfile'' is not found in AIArmada\\Products\\Models\\Product model\.$#'
@@ -426,17 +411,7 @@ parameters:
 			count: 1
 			path: app/Features/Sales/EntryPoints/Filament/QuoteResource.php
 
-		-
-			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, AIArmada\\Cart\\Models\\CartModel\|null given\.$#'
-			identifier: argument.type
-			count: 2
-			path: app/Features/Sales/EntryPoints/Livewire/CampaignPlanBuilder.php
 
-		-
-			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, AIArmada\\Cart\\Models\\CartModel\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Features/Sales/EntryPoints/Livewire/CampaignPlans.php
 
 		-
 			message: '#^Strict comparison using \=\=\= between string and null will always evaluate to false\.$#'

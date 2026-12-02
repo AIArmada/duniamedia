@@ -3,7 +3,8 @@
 namespace Tests\Feature;
 
 use AIArmada\Inventory\Contracts\ScopedCapacityReservationServiceInterface;
-use AIArmada\Orders\Features\Lifecycle\Actions\CancelOrder;
+use AIArmada\Addressing\Database\Seeders\AddressCountrySeeder;
+use AIArmada\Orders\Features\Lifecycle\Actions\OrderCanceled;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Pricing\Models\Price;
 use AIArmada\Pricing\Models\PriceList;
@@ -31,7 +32,7 @@ class OrderFlowTest extends TestCase
 
     public function test_an_accepted_quote_becomes_one_order_and_a_booking(): void
     {
-        $this->seed(TaxSeeder::class);
+        $this->seed([AddressCountrySeeder::class, TaxSeeder::class]);
 
         $seller = Party::query()->create([
             'party_type' => 'organization',
@@ -162,7 +163,7 @@ class OrderFlowTest extends TestCase
 
     public function test_cancelling_an_uncommitted_order_releases_the_held_capacity(): void
     {
-        $this->seed(TaxSeeder::class);
+        $this->seed([AddressCountrySeeder::class, TaxSeeder::class]);
 
         $seller = Party::query()->create([
             'party_type' => 'organization',
@@ -253,7 +254,7 @@ class OrderFlowTest extends TestCase
         $this->assertSame('held', app(ScopedCapacityReservationServiceInterface::class)
             ->find('order:'.$order->order_number)->state);
 
-        app(CancelOrder::class)->execute($order, 'Customer withdrew', $seller->id);
+        (new OrderCanceled($order, 'Customer withdrew', $seller->id))->handle();
 
         $this->assertSame('released', app(ScopedCapacityReservationServiceInterface::class)
             ->find('order:'.$order->order_number)->state);

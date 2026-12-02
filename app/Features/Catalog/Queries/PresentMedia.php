@@ -54,17 +54,17 @@ final readonly class PresentMedia implements PresentsMedia
             ->get()
             ->keyBy('id');
 
-        $views = [];
+        $ordered = [];
 
         foreach ($ids as $id) {
             $product = $products->get($id);
 
-            if ($product !== null) {
-                $views[] = $this->present($product);
+            if ($product instanceof Product) {
+                $ordered[] = $product;
             }
         }
 
-        return $views;
+        return $this->presentMany($ordered);
     }
 
     /**
@@ -72,13 +72,13 @@ final readonly class PresentMedia implements PresentsMedia
      */
     public function featured(int $limit): array
     {
-        return $this->baseQuery()
+        $products = $this->baseQuery()
             ->where('is_featured', true)
             ->latest('published_at')
             ->limit($limit)
-            ->get()
-            ->map(fn (Product $product): MediaOfferView => $this->present($product))
-            ->all();
+            ->get();
+
+        return $this->presentMany($products);
     }
 
     /**
@@ -87,14 +87,14 @@ final readonly class PresentMedia implements PresentsMedia
      */
     public function similar(string $productId, int $limit, ?array $mediums = null): array
     {
-        return $this->baseQuery()
+        $products = $this->baseQuery()
             ->whereKeyNot($productId)
             ->when($mediums !== null && $mediums !== [], fn (Builder $query) => $query->whereHas('mediaProfile', fn (Builder $profile) => $profile->whereIn('medium', $mediums)))
             ->latest('published_at')
             ->limit($limit)
-            ->get()
-            ->map(fn (Product $product): MediaOfferView => $this->present($product))
-            ->all();
+            ->get();
+
+        return $this->presentMany($products);
     }
 
     /**
@@ -104,7 +104,7 @@ final readonly class PresentMedia implements PresentsMedia
     {
         $like = '%'.$query.'%';
 
-        return $this->baseQuery()
+        $products = $this->baseQuery()
             ->where(function (Builder $sub) use ($like): void {
                 $sub->where('name', 'like', $like)
                     ->orWhere('short_description', 'like', $like)
@@ -117,18 +117,19 @@ final readonly class PresentMedia implements PresentsMedia
             })
             ->latest('published_at')
             ->limit($limit)
-            ->get()
-            ->map(fn (Product $product): MediaOfferView => $this->present($product))
-            ->all();
+            ->get();
+
+        return $this->presentMany($products);
     }
 
+    /** @return Builder<Product> */
     private function baseQuery(): Builder
     {
         return Product::query()
             ->where(self::ACTIVE_MEDIA)
             ->where('slug', 'not like', 'demo-creator-%')
             ->whereHas('mediaProfile')
-            ->with('mediaProfile');
+            ->with(['mediaProfile', 'media']);
     }
 
     public function contains(string $productId): bool
@@ -146,31 +147,29 @@ final readonly class PresentMedia implements PresentsMedia
             ->orderBy('name')
             ->get();
 
-        $ownerIds = MediaProfile::query()
-            ->whereIn('product_id', $products->pluck('id')->all())
-            ->pluck('media_owner_party_id')
-            ->filter()
-            ->unique()
-            ->values();
+        return $this->presentMany($products);
+    }
 
-        $sellers = [];
+    /**
+     * @param  iterable<Product>  $products
+     * @return list<MediaOfferView>
+     */
+    private function presentMany(iterable $products): array
+    {
+        $ownerIds = [];
 
-        foreach ($ownerIds as $ownerId) {
-            if (! is_string($ownerId)) {
-                continue;
-            }
-
-            foreach ($this->parties->byIds($ownerId) as $party) {
-                $sellers[$party->id] = $party;
+        foreach ($products as $product) {
+            $profile = $product->getRelation('mediaProfile');
+            if ($profile instanceof MediaProfile && $profile->media_owner_party_id !== null) {
+                $ownerIds[$profile->media_owner_party_id] = $profile->media_owner_party_id;
             }
         }
 
+        $sellers = $this->parties->summariesByIds(...array_values($ownerIds));
         $views = [];
 
         foreach ($products as $product) {
-            if ($product instanceof Product) {
-                $views[] = $this->present($product, $sellers);
-            }
+            $views[] = $this->present($product, $sellers);
         }
 
         return $views;
@@ -246,17 +245,17 @@ final readonly class PresentMedia implements PresentsMedia
     }
 
     /**
-     * @param  array<string, PartySummary>  $sellers
+     * @param  array<string, PartySummary>|null  $sellers
      */
-    private function present(Product $product, array $sellers = []): MediaOfferView
+    private function present(Product $product, ?array $sellers = null): MediaOfferView
     {
         $media = new MediaOffer($product);
-        $profile = $product->mediaProfile;
+        $profile = $product->getRelation('mediaProfile');
         $specifications = is_array($profile?->specifications) ? $profile->specifications : [];
         unset($specifications['documents'], $specifications['source_file']);
         $ownerId = $profile?->media_owner_party_id;
         $seller = $ownerId !== null
-            ? ($sellers[$ownerId] ?? $this->parties->byIds($ownerId)[0] ?? null)
+            ? (($sellers ?? $this->parties->summariesByIds($ownerId))[$ownerId] ?? null)
             : null;
 
         return new MediaOfferView(

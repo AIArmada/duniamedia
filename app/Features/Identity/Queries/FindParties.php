@@ -20,7 +20,7 @@ final readonly class FindParties implements ResolvesParties
         }
 
         return Party::query()
-            ->with('organization')
+            ->with(['organization', 'media'])
             ->whereKey($ids)
             ->get()
             ->mapWithKeys(fn (Party $party): array => [$party->id => $this->summarise($party)])
@@ -37,7 +37,7 @@ final readonly class FindParties implements ResolvesParties
 
     public function bySlug(string $slug): ?PartySummary
     {
-        $party = Party::query()->with('organization')->where('slug', $slug)->first();
+        $party = Party::query()->with(['organization', 'media'])->where('slug', $slug)->first();
 
         return $party === null ? null : $this->summarise($party);
     }

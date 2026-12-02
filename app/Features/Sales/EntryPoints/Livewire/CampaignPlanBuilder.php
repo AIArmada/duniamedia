@@ -34,7 +34,7 @@ class CampaignPlanBuilder extends Component
     {
         $plan = app(PlanService::class)->find($instance);
 
-        abort_unless($plan, 404);
+        abort_unless($plan !== null, 404);
 
         $this->instance = $instance;
         $this->name = (string) $plan->getMetadataValue('name', 'Untitled plan');
@@ -122,7 +122,7 @@ class CampaignPlanBuilder extends Component
     {
         $plan = app(PlanService::class)->find($this->instance);
 
-        abort_unless($plan, 404);
+        abort_unless($plan !== null, 404);
 
         return $plan;
     }
