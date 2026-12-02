@@ -43,6 +43,10 @@ final readonly class AcceptQuote
                 throw new RuntimeException('This quote can no longer be accepted.');
             }
 
+            if ($quote->currency_code !== 'MYR') {
+                throw new RuntimeException('Only MYR quotes can be accepted.');
+            }
+
             $quote->loadMissing('lines.product');
 
             if ($quote->lines->isEmpty()) {
@@ -101,7 +105,7 @@ final readonly class AcceptQuote
 
             $order = $this->orders->execute(
                 orderData: [
-                    'currency' => $quote->currency_code ?: 'MYR',
+                    'currency' => $quote->currency_code,
                     'subtotal' => $subtotal,
                     'tax_total' => $tax,
                     'grand_total' => $subtotal + $tax,
@@ -123,7 +127,7 @@ final readonly class AcceptQuote
                 'seller_party_id' => $quote->seller_party_id,
                 'booking_number' => 'BK-'.$order->order_number,
                 'status' => 'pending',
-                'currency_code' => $quote->currency_code ?: 'MYR',
+                'currency_code' => $quote->currency_code,
                 'booked_at' => now(),
                 'net_amount' => MoneyNormalizer::toDecimalString($subtotal),
             ]);

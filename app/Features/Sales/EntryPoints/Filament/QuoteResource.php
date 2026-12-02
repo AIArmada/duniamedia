@@ -48,7 +48,7 @@ class QuoteResource extends Resource
             Select::make('seller_party_id')->searchable()->getSearchResultsUsing(fn (string $search): array => app(ListsParties::class)->searchOptions($search))->getOptionLabelUsing(fn (mixed $value): ?string => is_string($value) ? app(ListsParties::class)->optionLabel($value) : null)->required(),
             Select::make('buyer_party_id')->searchable()->getSearchResultsUsing(fn (string $search): array => app(ListsParties::class)->searchOptions($search))->getOptionLabelUsing(fn (mixed $value): ?string => is_string($value) ? app(ListsParties::class)->optionLabel($value) : null)->required(),
             TextInput::make('quote_number')->required()->maxLength(255),
-            TextInput::make('currency_code')->maxLength(3)->default('MYR'),
+            Select::make('currency_code')->options(['MYR' => 'MYR'])->default('MYR')->required(),
             Select::make('status')->options(['requested' => 'requested', 'draft' => 'draft', 'sent' => 'sent', 'accepted' => 'accepted', 'declined' => 'declined', 'expired' => 'expired'])->required(),
             Select::make('price_visibility')->options(['private' => 'private', 'public' => 'public'])->required(),
             DatePicker::make('valid_until'),
@@ -76,7 +76,7 @@ class QuoteResource extends Resource
                 ->label('Accept & create order')
                 ->icon('heroicon-o-check-circle')
                 ->requiresConfirmation()
-                ->visible(fn (Quote $record): bool => $record->order_id === null && ! in_array($record->status, ['declined', 'expired'], true))
+                ->visible(fn (Quote $record): bool => $record->order_id === null && $record->currency_code === 'MYR' && ! $record->isExpired() && ! in_array($record->status, ['declined', 'expired'], true))
                 ->action(function (Quote $record, AcceptQuote $acceptQuote): void {
                     $actor = auth()->user();
 

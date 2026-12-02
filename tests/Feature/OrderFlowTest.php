@@ -306,6 +306,33 @@ class OrderFlowTest extends TestCase
         $this->assertDatabaseCount('bookings', 0);
     }
 
+    public function test_quote_acceptance_rejects_unsupported_currencies_before_order_creation(): void
+    {
+        $seller = Party::factory()->create(['status' => 'active']);
+        PartyRole::query()->create([
+            'party_id' => $seller->id,
+            'role_code' => 'seller',
+            'valid_from' => now()->toDateString(),
+        ]);
+
+        foreach (['JPY', 'KWD', 'USD', ''] as $currency) {
+            $quote = Quote::factory()->create(['seller_party_id' => $seller->id, 'currency_code' => $currency]);
+            QuoteLine::factory()->create(['quote_id' => $quote->id, 'unit_price' => 100]);
+
+            try {
+                app(AcceptQuote::class)->execute($quote->id, $seller->id);
+                $this->fail('A non-MYR quote must not be processed using MYR pricing and tax.');
+            } catch (\RuntimeException $exception) {
+                $this->assertSame('Only MYR quotes can be accepted.', $exception->getMessage());
+            }
+
+            $this->assertNull($quote->fresh()->order_id);
+        }
+
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('bookings', 0);
+    }
+
     public function test_quote_acceptance_rejects_values_outside_persistence_ranges(): void
     {
         $seller = Party::factory()->create(['status' => 'active']);
