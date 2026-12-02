@@ -9,6 +9,7 @@ use App\Features\Catalog\Api\PresentsMedia;
 use App\Features\Sales\Api\CampaignPlanReceipt;
 use App\Features\Sales\Api\CreatesCampaignPlans;
 use App\Features\Sales\Support\CampaignPlans;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 final readonly class CreateCampaignPlanFromMix implements CreatesCampaignPlans
@@ -43,20 +44,22 @@ final readonly class CreateCampaignPlanFromMix implements CreatesCampaignPlans
             throw new InvalidArgumentException('A campaign plan requires at least one active catalogue offering.');
         }
 
-        $plan = $this->plans->create($name, $metadata);
+        return DB::transaction(function () use ($name, $metadata, $selection, $products, $views, $discount): CampaignPlanReceipt {
+            $plan = $this->plans->create($name, $metadata);
 
-        foreach ($selection as $productId => $quantity) {
-            $this->plans->addPresentedOffering($plan, $products[$productId], $views[$productId], $quantity);
-        }
+            foreach ($selection as $productId => $quantity) {
+                $this->plans->addPresentedOffering($plan, $products[$productId], $views[$productId], $quantity);
+            }
 
-        if ($discount !== null && $discount['name'] !== '') {
-            $this->plans->applyDiscount($plan, $discount['name'], $discount['value']);
-        }
+            if ($discount !== null && $discount['name'] !== '') {
+                $this->plans->applyDiscount($plan, $discount['name'], $discount['value']);
+            }
 
-        return new CampaignPlanReceipt(
-            instance: $plan->instance,
-            name: (string) $plan->getMetadataValue('name', $name),
-            itemCount: count($selection),
-        );
+            return new CampaignPlanReceipt(
+                instance: $plan->instance,
+                name: (string) $plan->getMetadataValue('name', $name),
+                itemCount: count($selection),
+            );
+        });
     }
 }

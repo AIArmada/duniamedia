@@ -152,6 +152,29 @@ class CampaignPlansTest extends TestCase
         $this->assertDatabaseCount('carts', 0);
     }
 
+    public function test_mix_conversion_rolls_back_when_a_later_offering_fails(): void
+    {
+        $first = $this->createMediaOffer(['price' => 10000], ['pricing_mode' => 'fixed']);
+        $second = $this->createMediaOffer(['price' => 20000], ['pricing_mode' => 'fixed']);
+
+        $plans = \Mockery::mock(PlanService::class, [app(\App\Features\Sales\Persistence\WriteCampaignPlan::class)])->makePartial();
+        $plans->shouldReceive('addPresentedOffering')->once()->withArgs(fn ($plan, $product, $offer, $quantity): bool => $product->id === $first->id)->passthru();
+        $plans->shouldReceive('addPresentedOffering')->once()->withArgs(fn ($plan, $product, $offer, $quantity): bool => $product->id === $second->id)->andThrow(new \RuntimeException('Offering validation failed.'));
+        $this->app->instance(PlanService::class, $plans);
+
+        try {
+            app(CreatesCampaignPlans::class)->createFromOfferings('Failed campaign', [
+                ['product_id' => $first->id],
+                ['product_id' => $second->id],
+            ]);
+            $this->fail('A failed mix must not leave a partial campaign plan.');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('Offering validation failed.', $exception->getMessage());
+        }
+
+        $this->assertDatabaseCount('carts', 0);
+    }
+
     public function test_mix_conversion_preserves_product_quantities_and_filters_unavailable_products(): void
     {
         $first = $this->createMediaOffer(['price' => 10000], ['pricing_mode' => 'fixed']);
