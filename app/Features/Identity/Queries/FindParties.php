@@ -75,7 +75,7 @@ final readonly class FindParties implements ResolvesParties
     public function searchIds(string $like): array
     {
         return Party::query()
-            ->where('display_name', 'like', $like)
+            ->whereLike('display_name', $like)
             ->pluck('id')
             ->all();
     }

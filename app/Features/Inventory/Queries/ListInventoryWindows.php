@@ -48,6 +48,6 @@ final readonly class ListInventoryWindows implements ListsInventoryWindows
 
     private function label(InventoryWindow $window): string
     {
-        return $window->starts_at->format('Y-m-d').' -> '.$window->ends_at->format('Y-m-d');
+        return $window->getAttribute('starts_at')->format('Y-m-d').' -> '.$window->getAttribute('ends_at')->format('Y-m-d');
     }
 }

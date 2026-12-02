@@ -3,10 +3,16 @@
 namespace Tests\Feature;
 
 use AIArmada\Products\Models\Product;
+use App\Features\Clients\Api\ListsCampaigns;
+use App\Features\Clients\Models\Campaign;
+use App\Features\Creators\Api\ListsCreators;
 use App\Features\Creators\Models\CreatorProfile;
 use App\Features\Identity\Api\ListsParties;
 use App\Features\Identity\Models\Party;
 use App\Features\Identity\Models\User;
+use App\Features\Inventory\Api\ListsInventoryWindows;
+use App\Features\Inventory\Models\InventoryPool;
+use App\Features\Inventory\Models\InventoryWindow;
 use App\Features\Sales\Models\Quote;
 use Database\Seeders\MediaCatalogueSeeder;
 use Database\Seeders\RolePermissionSeeder;
@@ -123,6 +129,49 @@ class AdminPanelTest extends TestCase
         $this->assertSame('Directory Match Z', $parties->optionLabel($selected->id));
         $this->assertNull($parties->optionLabel((string) Str::uuid()));
         $this->assertNull($parties->optionLabel('invalid-uuid'));
+    }
+
+    public function test_catalogue_selectors_resolve_search_results_and_reject_invalid_ids(): void
+    {
+        $party = Party::factory()->create(['display_name' => 'Selector Creator']);
+        $creator = CreatorProfile::factory()->create(['creator_party_id' => $party->id]);
+        $hidden = CreatorProfile::factory()->create(['creator_party_id' => $party->id, 'status' => 'paused']);
+        $campaign = Campaign::query()->create([
+            'client_party_id' => $party->id,
+            'advertiser_party_id' => $party->id,
+            'name' => 'Selector Campaign',
+            'campaign_code' => 'selector-campaign',
+            'slug' => 'selector-campaign',
+        ]);
+        $pool = InventoryPool::query()->create([
+            'placement_id' => (string) Str::uuid(),
+            'unit_code' => 'spot',
+            'capacity_model' => 'quantity',
+        ]);
+        $window = InventoryWindow::query()->create([
+            'pool_id' => $pool->id,
+            'starts_at' => '2026-12-01 00:00:00',
+            'ends_at' => '2026-12-31 00:00:00',
+            'capacity' => 10,
+        ]);
+
+        $creators = app(ListsCreators::class);
+        $campaigns = app(ListsCampaigns::class);
+        $windows = app(ListsInventoryWindows::class);
+
+        $this->assertSame([$creator->id => 'Selector Creator'], $creators->searchOptions('selector creator'));
+        $this->assertSame('Selector Creator', $creators->optionLabel($creator->id));
+        $this->assertNull($creators->optionLabel($hidden->id));
+        $this->assertSame([$campaign->id => 'Selector Campaign'], $campaigns->searchOptions('selector campaign'));
+        $this->assertSame('Selector Campaign', $campaigns->optionLabel($campaign->id));
+        $this->assertSame([$window->id => '2026-12-01 -> 2026-12-31'], $windows->searchOptions('2026-12'));
+        $this->assertSame('2026-12-01 -> 2026-12-31', $windows->optionLabel($window->id));
+
+        foreach ([$creators, $campaigns, $windows] as $selector) {
+            $this->assertSame([], $selector->searchOptions('no-matching-record'));
+            $this->assertNull($selector->optionLabel('invalid-uuid'));
+            $this->assertNull($selector->optionLabel((string) Str::uuid()));
+        }
     }
 
     public function test_editor_permissions_limit_the_resources_they_can_see(): void
