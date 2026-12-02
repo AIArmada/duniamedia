@@ -12,6 +12,7 @@ use App\Features\Catalog\Persistence\WriteRateCardBlocks;
 use App\Features\Catalog\Persistence\WriteRateCardEntries;
 use App\Features\Catalog\Persistence\WriteRateCardSections;
 use App\Features\Identity\Persistence\WriteParties;
+use Database\Seeders\Support\RateCardSupplements;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -49,7 +50,7 @@ class RateCardContentSeeder extends Seeder
                 throw new RuntimeException("Invalid rate-card content file: {$file}");
             }
 
-            $data = $this->mergeSupplements($data, $supplements[$data['slug']] ?? []);
+            $data = RateCardSupplements::merge($data, $supplements[$data['slug']] ?? []);
 
             $product = Product::query()->where('slug', $data['slug'])->first();
 
@@ -226,51 +227,6 @@ class RateCardContentSeeder extends Seeder
         if ($counts['skipped'] > 0) {
             $this->command?->warn("Skipped {$counts['skipped']} rate-card content file(s) with no matching product or media profile.");
         }
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     * @param  list<array<string, mixed>>  $supplements
-     * @return array<string, mixed>
-     */
-    private function mergeSupplements(array $data, array $supplements): array
-    {
-        if ($supplements === []) {
-            return $data;
-        }
-
-        $map = [];
-
-        foreach (array_keys($data['shared_sections'] ?? []) as $index) {
-            $key = $data['shared_sections'][$index]['key'];
-            $map[$key] = &$data['shared_sections'][$index];
-        }
-
-        foreach ($data['channels'] as $channelIndex => $channel) {
-            foreach (array_keys($channel['sections'] ?? []) as $index) {
-                $key = $channel['sections'][$index]['key'];
-                $map[$key] = &$data['channels'][$channelIndex]['sections'][$index];
-            }
-        }
-
-        foreach ($supplements as $supplement) {
-            $key = (string) ($supplement['key'] ?? '');
-
-            if ($key === '') {
-                continue;
-            }
-
-            if (isset($map[$key])) {
-                $map[$key]['items'] = array_merge($map[$key]['items'] ?? [], $supplement['items'] ?? []);
-
-                continue;
-            }
-
-            $data['shared_sections'][] = $supplement;
-            $map[$key] = &$data['shared_sections'][array_key_last($data['shared_sections'])];
-        }
-
-        return $data;
     }
 
     /**
