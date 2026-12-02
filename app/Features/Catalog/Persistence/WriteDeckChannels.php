@@ -25,14 +25,16 @@ final readonly class WriteDeckChannels
 
             $now = now();
 
-            DB::table('media_profile_media_property')->insert(
-                array_map(fn (string $channelId): array => [
-                    'media_profile_id' => $profile->id,
-                    'media_property_id' => $channelId,
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ], $channelIds)
-            );
+            foreach (array_chunk(array_values(array_unique($channelIds)), 500) as $chunk) {
+                DB::table('media_profile_media_property')->insert(
+                    array_map(fn (string $channelId): array => [
+                        'media_profile_id' => $profile->id,
+                        'media_property_id' => $channelId,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ], $chunk)
+                );
+            }
         });
     }
 }

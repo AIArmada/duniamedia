@@ -13,6 +13,7 @@ use App\Features\Catalog\Models\RateCardAsset;
 use App\Features\Catalog\Models\RateCardNote;
 use App\Features\Catalog\Models\RateCardSection;
 use App\Features\Catalog\Models\MediaProperty;
+use App\Features\Catalog\Persistence\WriteDeckChannels;
 use App\Features\Catalog\Persistence\WriteRateCardBlocks;
 use App\Features\Catalog\Persistence\WriteRateCardSections;
 use App\Features\Catalog\Support\MediaDirectory;
@@ -266,6 +267,7 @@ class MediaCatalogueTest extends TestCase
 
         try {
             $sections = $writer->replaceForProduct($product, $rows);
+            $sectionInserts = array_filter(DB::getQueryLog(), fn (array $query): bool => preg_match('/^insert into ["`]?rate_card_sections["`]?\s/i', $query['query']) === 1);
             $inserts = array_filter(DB::getQueryLog(), fn (array $query): bool => str_starts_with(strtolower($query['query']), 'insert into') && str_contains($query['query'], 'rate_card_section_media_property'));
         } finally {
             DB::disableQueryLog();
@@ -273,12 +275,32 @@ class MediaCatalogueTest extends TestCase
         }
 
         $this->assertCount(25, $sections);
+        $this->assertSame(array_column($rows, 'key'), array_keys($sections));
+        $this->assertCount(1, $sectionInserts);
         $this->assertCount(1, $inserts);
         $this->assertSame(25, DB::table('rate_card_section_media_property')->where('media_property_id', $channel->id)->count());
 
         $this->assertSame([], $writer->replaceForProduct($product, []));
         $this->assertSame(0, RateCardSection::query()->where('product_id', $product->id)->count());
         $this->assertSame(0, DB::table('rate_card_section_media_property')->where('media_property_id', $channel->id)->count());
+    }
+
+    public function test_deck_channel_replacement_deduplicates_channels_and_clears_links(): void
+    {
+        $product = $this->createMediaOffer();
+        $profile = MediaProfile::query()->where('product_id', $product->id)->firstOrFail();
+        $channel = MediaProperty::query()->create([
+            'name' => 'Duplicate channel',
+            'slug' => 'duplicate-deck-channel',
+            'property_type' => 'channel',
+        ]);
+        $writer = app(WriteDeckChannels::class);
+
+        $writer->replace($profile, [$channel->id, $channel->id]);
+        $this->assertSame([$channel->id], $profile->channels()->get()->modelKeys());
+
+        $writer->replace($profile, []);
+        $this->assertSame([], $profile->channels()->get()->modelKeys());
     }
 
     public function test_party_reads_validate_and_deduplicate_identifiers(): void
