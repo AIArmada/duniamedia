@@ -21,6 +21,7 @@ use App\Features\Sales\Models\Quote;
 use App\Features\Sales\Models\QuoteLine;
 use Database\Seeders\TaxSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\Concerns\CreatesMediaOffers;
 use Tests\TestCase;
 
@@ -72,7 +73,7 @@ class OrderFlowTest extends TestCase
             'placement_id' => $placement->id,
             'unit_code' => 'month',
             'capacity_model' => 'exclusive',
-            'base_capacity' => 1,
+            'base_capacity' => 2,
             'supply_status' => 'available',
         ]);
 
@@ -80,7 +81,7 @@ class OrderFlowTest extends TestCase
             'pool_id' => $pool->id,
             'starts_at' => now(),
             'ends_at' => now()->addMonth(),
-            'capacity' => 1,
+            'capacity' => 2,
             'reserved_quantity' => 0,
             'status' => 'open',
         ]);
@@ -125,17 +126,30 @@ class OrderFlowTest extends TestCase
             'subtotal_amount' => 1500,
         ]);
 
-        QuoteLine::query()->create([
-            'quote_id' => $quote->id,
-            'product_id' => $product->id,
-            'kind' => 'media',
-            'description' => $product->name,
-            'quantity' => 1,
-            'unit_price' => 1500,
-            'line_total' => 1500,
-        ]);
+        foreach (range(1, 2) as $index) {
+            QuoteLine::query()->create([
+                'quote_id' => $quote->id,
+                'product_id' => $product->id,
+                'kind' => 'media',
+                'description' => $product->name.' '.$index,
+                'quantity' => 1,
+                'unit_price' => 750,
+                'line_total' => 750,
+            ]);
+        }
 
-        $order = app(AcceptQuote::class)->execute($quote->id, $seller->id);
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        try {
+            $order = app(AcceptQuote::class)->execute($quote->id, $seller->id);
+            $inserts = array_filter(DB::getQueryLog(), fn (array $query): bool => str_starts_with(strtolower($query['query']), 'insert into') && str_contains($query['query'], 'booking_lines'));
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+
+        $this->assertCount(1, $inserts);
 
         $this->assertSame(1, Order::query()->count());
         $this->assertSame(12000, $order->tax_total);
@@ -143,7 +157,8 @@ class OrderFlowTest extends TestCase
         $this->assertSame($order->id, $quote->fresh()->order_id);
         $this->assertSame('accepted', $quote->fresh()->status);
         $this->assertSame(1, Booking::query()->count());
-        $this->assertSame(1, $order->items()->count());
+        $this->assertSame(2, $order->items()->count());
+        $this->assertSame(2, Booking::query()->firstOrFail()->lines()->count());
 
         $capacity = app(EnsureCapacityPool::class);
         $this->assertSame(0, app(ScopedCapacityReservationServiceInterface::class)
@@ -158,6 +173,44 @@ class OrderFlowTest extends TestCase
         $this->assertSame(1, $order->payments()->count());
         $this->assertSame('committed', app(ScopedCapacityReservationServiceInterface::class)
             ->find('order:'.$order->order_number)->state);
+    }
+
+    public function test_invalid_quote_quantities_and_empty_quotes_cannot_create_orders(): void
+    {
+        $seller = Party::factory()->create(['status' => 'active']);
+        PartyRole::query()->create([
+            'party_id' => $seller->id,
+            'role_code' => 'seller',
+            'valid_from' => now()->toDateString(),
+        ]);
+
+        foreach ([null, 0, -1, 1.5] as $quantity) {
+            $quote = Quote::factory()->create(['seller_party_id' => $seller->id]);
+
+            if ($quantity !== null) {
+                QuoteLine::factory()->create([
+                    'quote_id' => $quote->id,
+                    'quantity' => $quantity,
+                    'unit_price' => 100,
+                ]);
+            }
+
+            try {
+                app(AcceptQuote::class)->execute($quote->id, $seller->id);
+                $this->fail('Invalid quote must not create an order.');
+            } catch (\RuntimeException $exception) {
+                $this->assertSame(
+                    $quantity === null ? 'An empty quote cannot be accepted.' : 'Quote quantities must be positive whole numbers.',
+                    $exception->getMessage(),
+                );
+            }
+
+            $this->assertNull($quote->fresh()->order_id);
+            $this->assertSame('requested', $quote->fresh()->status);
+        }
+
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('bookings', 0);
     }
 
     public function test_cancelling_an_uncommitted_order_releases_the_held_capacity(): void

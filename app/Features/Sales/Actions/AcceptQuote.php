@@ -44,6 +44,10 @@ final readonly class AcceptQuote
 
             $quote->loadMissing('lines.product');
 
+            if ($quote->lines->isEmpty()) {
+                throw new RuntimeException('An empty quote cannot be accepted.');
+            }
+
             $productIds = $quote->lines->pluck('product_id')->filter()->unique()->values()->all();
             $profiles = $this->mediaProfiles->bookingDetailsByProductIds(...$productIds);
 
@@ -51,7 +55,12 @@ final readonly class AcceptQuote
             $subtotal = 0;
 
             foreach ($quote->lines as $line) {
-                $quantity = max(1, (int) round((float) $line->quantity));
+                $quantity = (int) $line->quantity;
+
+                if ($quantity < 1 || (float) $line->quantity !== (float) $quantity) {
+                    throw new RuntimeException('Quote quantities must be positive whole numbers.');
+                }
+
                 $unitPrice = (int) round(((float) $line->unit_price) * 100);
                 $subtotal += $unitPrice * $quantity;
 
@@ -150,7 +159,7 @@ final readonly class AcceptQuote
             $lines[] = [
                 'resource_key' => $pool['resource_key'],
                 'scope_key' => $pool['scope_key'],
-                'quantity' => max(1, (int) round((float) $line->quantity)),
+                'quantity' => (int) $line->quantity,
             ];
         }
 
