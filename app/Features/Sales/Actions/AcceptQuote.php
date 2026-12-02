@@ -161,8 +161,7 @@ final readonly class AcceptQuote
     /** @param array<string, array{placement_id: ?string, inventory_window_id: ?string}> $profiles */
     private function holdCapacity(Order $order, Quote $quote, array $profiles): void
     {
-        $lines = [];
-        $pools = [];
+        $quantities = [];
 
         foreach ($quote->lines as $line) {
             $windowId = $line->product_id === null ? null : ($profiles[$line->product_id]['inventory_window_id'] ?? null);
@@ -171,12 +170,25 @@ final readonly class AcceptQuote
                 continue;
             }
 
-            $pool = $pools[$windowId] ??= $this->capacity->poolForWindow($windowId);
+            $quantity = (int) $line->quantity;
+            $prior = $quantities[$windowId] ?? 0;
 
+            if ($quantity > PHP_INT_MAX - $prior) {
+                throw new RuntimeException('Quote capacity demand exceeds the supported integer range.');
+            }
+
+            $quantities[$windowId] = $prior + $quantity;
+        }
+
+        ksort($quantities, SORT_STRING);
+        $lines = [];
+
+        foreach ($quantities as $windowId => $quantity) {
+            $pool = $this->capacity->poolForWindow($windowId);
             $lines[] = [
                 'resource_key' => $pool['resource_key'],
                 'scope_key' => $pool['scope_key'],
-                'quantity' => (int) $line->quantity,
+                'quantity' => $quantity,
             ];
         }
 

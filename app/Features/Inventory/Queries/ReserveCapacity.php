@@ -9,6 +9,7 @@ use AIArmada\Inventory\Data\ScopedCapacityLine;
 use App\Features\Inventory\Actions\EnsureCapacityPool;
 use App\Features\Inventory\Api\ReservesCapacity;
 use App\Features\Inventory\Models\InventoryWindow;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
 
@@ -24,17 +25,23 @@ final readonly class ReserveCapacity implements ReservesCapacity
      */
     public function poolForWindow(string $inventoryWindowId): array
     {
-        $window = Str::isUuid($inventoryWindowId) ? InventoryWindow::query()->find($inventoryWindowId) : null;
-
-        if ($window === null) {
+        if (! Str::isUuid($inventoryWindowId)) {
             throw new RuntimeException("Inventory window {$inventoryWindowId} was not found.");
         }
 
-        if ($window->status !== 'open' || $window->closed_at !== null || $window->ends_at <= now() || $window->ends_at <= $window->starts_at) {
-            throw new RuntimeException('Inventory window is not available for new reservations.');
-        }
+        return DB::transaction(function () use ($inventoryWindowId): array {
+            $window = InventoryWindow::query()->lockForUpdate()->find($inventoryWindowId);
 
-        return $this->capacity->handle($window);
+            if ($window === null) {
+                throw new RuntimeException("Inventory window {$inventoryWindowId} was not found.");
+            }
+
+            if ($window->status !== 'open' || $window->closed_at !== null || $window->ends_at <= now() || $window->ends_at <= $window->starts_at) {
+                throw new RuntimeException('Inventory window is not available for new reservations.');
+            }
+
+            return $this->capacity->handle($window);
+        });
     }
 
     /**

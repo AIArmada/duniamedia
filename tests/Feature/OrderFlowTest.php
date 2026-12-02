@@ -170,6 +170,27 @@ class OrderFlowTest extends TestCase
         $this->assertSame($order->id, $same->id);
         $this->assertSame(1, Order::query()->count());
 
+        $competingQuote = Quote::factory()->create(['seller_party_id' => $seller->id]);
+        QuoteLine::factory()->create([
+            'quote_id' => $competingQuote->id,
+            'product_id' => $product->id,
+            'quantity' => 1,
+            'unit_price' => 750,
+        ]);
+
+        try {
+            app(AcceptQuote::class)->execute($competingQuote->id, $seller->id);
+            $this->fail('An exhausted inventory window must not accept another quote.');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('Insufficient scoped resource capacity.', $exception->getMessage());
+        }
+
+        $this->assertNull($competingQuote->fresh()->order_id);
+        $this->assertSame('requested', $competingQuote->fresh()->status);
+        $this->assertDatabaseCount('orders', 1);
+        $this->assertDatabaseCount('bookings', 1);
+        $this->assertDatabaseCount('booking_lines', 2);
+
         $payments = app(RecordOrderPayment::class);
         $payments->execute($order, 62000, 'manual', 'PARTIAL-PAYMENT');
         $this->assertSame(62000, $order->fresh()->getTotalPaid());
