@@ -6,8 +6,10 @@ namespace App\Features\Catalog\Support;
 
 use App\Features\Catalog\Models\MediaProfile;
 use App\Features\Catalog\Models\MediaProperty;
+use App\Features\Catalog\Models\RateCardEntry;
 use App\Features\Catalog\Models\RateCardSection;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Str;
 
 final class RateCardPresenter
 {
@@ -16,6 +18,10 @@ final class RateCardPresenter
      */
     public static function forProduct(string $productId): array
     {
+        if (! Str::isUuid($productId)) {
+            return [];
+        }
+
         $sections = RateCardSection::query()
             ->where('product_id', $productId)
             ->whereHas('product', fn ($query) => $query->where('status', 'active'))
@@ -73,7 +79,7 @@ final class RateCardPresenter
      */
     private static function groupFallbackSections(MediaProperty $property): Collection
     {
-        $profiles = $property->decks()->get();
+        $profiles = $property->decks()->get(['media_profiles.id', 'media_profiles.product_id']);
         $productIds = $profiles->pluck('product_id')->filter()->unique()->all();
 
         if ($productIds === []) {
@@ -117,7 +123,7 @@ final class RateCardPresenter
             return $filtered->values();
         }
 
-        $profiles->load(['channels' => fn ($query) => $query->where('media_properties.is_public', true)]);
+        $profiles->load(['channels' => fn ($query) => $query->where('media_properties.is_public', true)->select(['media_properties.id', 'media_properties.medium'])]);
 
         $deckMediums = $profiles
             ->flatMap(fn (MediaProfile $profile) => $profile->channels->pluck('medium'))
@@ -140,7 +146,10 @@ final class RateCardPresenter
         return $sections->map(function (RateCardSection $section): array {
             $product = $section->product;
             $profile = $product?->getRelationValue('mediaProfile');
-            $entries = $section->entries->map(fn ($entry): array => [
+            $entries = $section->entries
+                ->filter(fn (RateCardEntry $entry): bool => $entry->product_id === $section->product_id)
+                ->values()
+                ->map(fn (RateCardEntry $entry): array => [
                 'id' => $entry->id,
                 'item' => $entry->item,
                 'unit' => $entry->unit,

@@ -9,6 +9,7 @@ use App\Features\Catalog\Models\MediaProperty;
 use App\Features\Catalog\Models\RateCardEntry;
 use App\Features\Catalog\Models\RateCardSection;
 use App\Features\Catalog\Persistence\WriteRateCardEntries;
+use App\Features\Catalog\Support\RateCardPresenter;
 use Database\Seeders\MediaCatalogueSeeder;
 use Database\Seeders\RateCardContentSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -139,6 +140,20 @@ class RateFinderTest extends TestCase
         $this->assertFalse(RateCardEntry::query()->publiclyListed()->whereKey($existing->id)->exists());
         $this->assertNull(app(PresentsRateLines::class)->find($existing->id));
         $this->assertSame([], app(PresentsRateLines::class)->search('Existing rate', 0));
+
+        $valid = RateCardEntry::query()->create([
+            'product_id' => $other->id,
+            'section_id' => $section->id,
+            'source_file' => 'test.pdf',
+            'page' => 1,
+            'item' => 'Valid rate',
+            'price_rm' => 50,
+        ]);
+
+        foreach ([RateCardPresenter::forProduct($other->id), RateCardPresenter::forChannel($channel)] as $presented) {
+            $this->assertCount(1, $presented);
+            $this->assertSame([$valid->id], array_column($presented[0]['entries'], 'id'));
+        }
     }
 
     public function test_rate_facets_only_include_publicly_listed_rate_inventory(): void
