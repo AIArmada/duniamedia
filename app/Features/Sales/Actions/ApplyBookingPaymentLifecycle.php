@@ -8,6 +8,7 @@ use AIArmada\Orders\Contracts\OrderPaymentLifecycle;
 use AIArmada\Orders\Models\Order;
 use App\Features\Inventory\Api\ReservesCapacity;
 use App\Features\Sales\Models\Booking;
+use App\Features\Sales\Models\BookingLine;
 
 final readonly class ApplyBookingPaymentLifecycle implements OrderPaymentLifecycle
 {
@@ -26,7 +27,15 @@ final readonly class ApplyBookingPaymentLifecycle implements OrderPaymentLifecyc
             }
 
             $order = Order::query()->forOwner()->findOrFail($orderId);
-            $this->capacity->commitIfHeld('order:'.$order->order_number, $orderId);
+            $reference = 'order:'.$order->order_number;
+
+            if (BookingLine::query()->whereIn('booking_id', Booking::query()->where('order_id', $orderId)->select('id'))->whereNotNull('inventory_window_id')->exists()) {
+                $this->capacity->commit($reference, $orderId);
+
+                return;
+            }
+
+            $this->capacity->commitIfHeld($reference, $orderId);
         });
     }
 

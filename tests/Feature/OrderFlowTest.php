@@ -246,7 +246,7 @@ class OrderFlowTest extends TestCase
 
         $capacityService = app(ReservesCapacity::class);
         $failingCapacity = \Mockery::mock(ReservesCapacity::class);
-        $failingCapacity->shouldReceive('commitIfHeld')
+        $failingCapacity->shouldReceive('commit')
             ->once()
             ->with('order:'.$order->order_number, (string) $order->id)
             ->andThrow(new \RuntimeException('Capacity commit failed.'));
@@ -471,6 +471,29 @@ class OrderFlowTest extends TestCase
 
         $this->assertDatabaseCount('orders', 0);
         $this->assertDatabaseCount('bookings', 0);
+    }
+
+    public function test_settlement_requires_a_reservation_for_inventory_backed_booking_lines(): void
+    {
+        $this->seed(TaxSeeder::class);
+        $seller = Party::factory()->create(['status' => 'active']);
+        PartyRole::query()->create(['party_id' => $seller->id, 'role_code' => 'seller']);
+        $quote = Quote::factory()->create(['seller_party_id' => $seller->id]);
+        QuoteLine::factory()->create(['quote_id' => $quote->id, 'unit_price' => 100, 'line_total' => 100]);
+        $order = app(AcceptQuote::class)->execute($quote->id, $seller->id);
+
+        $booking = Booking::query()->where('order_id', $order->id)->firstOrFail();
+        $booking->lines()->firstOrFail()->update(['inventory_window_id' => (string) \Illuminate\Support\Str::uuid7()]);
+
+        try {
+            app(RegisterOrderPayment::class)->execute($order, 'MISSING-HOLD', 'manual', $order->grand_total);
+            $this->fail('A capacity-backed booking cannot settle without a reservation.');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('Capacity reservation reference not found.', $exception->getMessage());
+        }
+
+        $this->assertSame(0, $order->fresh()->getTotalPaid());
+        $this->assertSame(0, $order->payments()->count());
     }
 
     public function test_settling_payment_rejects_an_expired_capacity_hold(): void

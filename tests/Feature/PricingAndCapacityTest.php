@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use AIArmada\Inventory\Contracts\ScopedCapacityReservationServiceInterface;
 use AIArmada\Inventory\Data\ScopedCapacityLine;
+use AIArmada\Orders\Contracts\OrderFulfillment;
 use AIArmada\Orders\Events\OrderCanceled;
+use AIArmada\Orders\Features\Lifecycle\Actions\CreateOrder;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Pricing\Models\Price;
 use AIArmada\Pricing\Models\PriceList;
@@ -441,14 +443,17 @@ class PricingAndCapacityTest extends TestCase
         $service->release('capacity-test-hold');
         $this->assertSame(2, $service->available($line->resourceKey, $line->scopeKey));
 
-        $order = Order::factory()->canceled()->create(['order_number' => 'CAPACITY-CANCEL']);
-        $service->reserve('order:CAPACITY-CANCEL', [$line], 600);
+        $order = app(CreateOrder::class)->execute(
+            orderData: ['currency' => 'MYR', 'subtotal' => 100, 'grand_total' => 100],
+            items: [['name' => 'Capacity test', 'quantity' => 1, 'unit_price' => 100]],
+        );
+        $service->reserve('order:'.$order->order_number, [$line], 600);
         $this->assertSame(1, $service->available($line->resourceKey, $line->scopeKey));
 
-        event(new OrderCanceled(new Order(['order_number' => 'CAPACITY-CANCEL']), 'invalid cancellation'));
+        event(new OrderCanceled(new Order(['order_number' => $order->order_number]), 'invalid cancellation'));
         $this->assertSame(1, $service->available($line->resourceKey, $line->scopeKey));
 
-        event(new OrderCanceled($order, 'test cancellation'));
+        app(OrderFulfillment::class)->cancel((string) $order->id, 'test cancellation');
         $this->assertSame(2, $service->available($line->resourceKey, $line->scopeKey));
     }
 }
