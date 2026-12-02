@@ -14,6 +14,7 @@ use App\Features\Catalog\Models\RateCardNote;
 use App\Features\Catalog\Models\RateCardSection;
 use App\Features\Catalog\Models\MediaProperty;
 use App\Features\Catalog\Support\MediaDirectory;
+use App\Features\Catalog\Support\RateCardPresenter;
 use App\Features\Identity\Api\ResolvesParties;
 use App\Features\Creators\Models\CreatorProfile;
 use App\Features\Identity\Models\Party;
@@ -89,12 +90,32 @@ class MediaCatalogueTest extends TestCase
                 'media_property_id' => $propertyId,
                 'path' => $name.'.webp',
                 'alt' => $name,
+                'kind' => 'official',
             ]);
         }
 
         $catalogue = app(PresentsMedia::class);
         $this->assertSame(['public-channel'], array_column($catalogue->channels($product->id), 'slug'));
         $this->assertEqualsCanonicalizing(['general.webp', 'public.webp'], array_column($catalogue->assets($product->id), 'path'));
+
+        $this->get(route('media.channel.show', $public->slug))
+            ->assertOk()
+            ->assertViewHas('visualAssets', fn (array $assets): bool => count($assets) === 2
+                && in_array('general.webp', array_column($assets, 'path'), true)
+                && in_array('public.webp', array_column($assets, 'path'), true));
+
+        foreach (['general' => null, 'public' => $public->id, 'private' => $private->id] as $key => $propertyId) {
+            $section = RateCardSection::query()->create(['product_id' => $product->id, 'key' => $key, 'title' => $key]);
+
+            if ($propertyId !== null) {
+                $section->channels()->attach($propertyId);
+            }
+        }
+
+        $this->assertEqualsCanonicalizing(['general', 'public'], array_column(RateCardPresenter::forProduct($product->id), 'key'));
+
+        $product->update(['status' => 'draft']);
+        $this->assertSame([], RateCardPresenter::forProduct($product->id));
     }
 
     public function test_media_profile_deck_relations_use_the_product_id(): void

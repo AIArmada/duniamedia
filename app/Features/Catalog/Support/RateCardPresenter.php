@@ -18,8 +18,11 @@ final class RateCardPresenter
     {
         $sections = RateCardSection::query()
             ->where('product_id', $productId)
+            ->whereHas('product', fn ($query) => $query->where('status', 'active'))
+            ->where(fn ($query) => $query->whereDoesntHave('channels')->orWhereHas('channels', fn ($channel) => $channel->where('media_properties.is_public', true)))
             ->with(['channels' => fn ($query) => $query->where('media_properties.is_public', true), 'entries', 'product.mediaProfile'])
             ->orderBy('sort_order')
+            ->orderBy('id')
             ->get();
 
         return self::present($sections);
@@ -41,6 +44,7 @@ final class RateCardPresenter
             ->whereHas('product', fn ($query) => $query->where('status', 'active'))
             ->with(['channels' => fn ($query) => $query->where('media_properties.is_public', true), 'entries', 'product.mediaProfile'])
             ->orderBy('sort_order')
+            ->orderBy('id')
             ->get();
 
         $isGroupFallback = false;
@@ -80,6 +84,7 @@ final class RateCardPresenter
             ->whereHas('product', fn ($query) => $query->where('status', 'active'))
             ->with(['channels' => fn ($query) => $query->where('media_properties.is_public', true), 'entries', 'product.mediaProfile'])
             ->orderBy('sort_order')
+            ->orderBy('id')
             ->get();
 
         $keywords = match ($property->medium) {
