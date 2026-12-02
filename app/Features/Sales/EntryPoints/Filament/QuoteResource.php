@@ -87,7 +87,7 @@ class QuoteResource extends Resource
                     $acceptQuote->execute($record->id, $actor->party_id);
                 })
                 ->successNotificationTitle('Order created'),
-            EditAction::make(),
+            EditAction::make()->visible(fn (Quote $record): bool => $record->order_id === null),
         ])->defaultSort('created_at', 'desc');
     }
 

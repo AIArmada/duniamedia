@@ -22,6 +22,8 @@ use App\Features\Sales\Actions\RecordOrderPayment;
 use App\Features\Sales\Models\Booking;
 use App\Features\Sales\Models\Quote;
 use App\Features\Sales\Models\QuoteLine;
+use App\Features\Sales\Persistence\WriteQuoteLines;
+use App\Features\Sales\Persistence\WriteQuotes;
 use Database\Seeders\TaxSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -304,6 +306,34 @@ class OrderFlowTest extends TestCase
 
         $this->assertDatabaseCount('orders', 0);
         $this->assertDatabaseCount('bookings', 0);
+    }
+
+    public function test_ordered_quotes_reject_stale_administrative_edits(): void
+    {
+        $this->seed(TaxSeeder::class);
+        $seller = Party::factory()->create(['status' => 'active']);
+        PartyRole::query()->create(['party_id' => $seller->id, 'role_code' => 'seller']);
+        $quote = Quote::factory()->create(['seller_party_id' => $seller->id]);
+        $line = QuoteLine::factory()->create(['quote_id' => $quote->id, 'unit_price' => 100, 'line_total' => 100]);
+        $order = app(AcceptQuote::class)->execute($quote->id, $seller->id);
+
+        foreach ([
+            fn () => app(WriteQuotes::class)->update($quote, ['status' => 'draft']),
+            fn () => app(WriteQuoteLines::class)->update($line, ['unit_price' => 1]),
+            fn () => app(WriteQuoteLines::class)->create(['quote_id' => $quote->id, 'description' => 'Late line']),
+            fn () => app(WriteQuoteLines::class)->delete($line),
+        ] as $mutation) {
+            try {
+                $mutation();
+                $this->fail('An ordered quote must not be changed.');
+            } catch (\RuntimeException $exception) {
+                $this->assertSame('An ordered quote cannot be edited.', $exception->getMessage());
+            }
+        }
+
+        $this->assertDatabaseHas('quotes', ['id' => $quote->id, 'order_id' => $order->id, 'status' => 'accepted']);
+        $this->assertDatabaseHas('quote_lines', ['id' => $line->id, 'unit_price' => 100]);
+        $this->assertDatabaseCount('quote_lines', 1);
     }
 
     public function test_quote_acceptance_rejects_unsupported_currencies_before_order_creation(): void

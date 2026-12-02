@@ -6,6 +6,7 @@ namespace App\Features\Sales\Persistence;
 
 use App\Features\Sales\Models\Quote;
 use Illuminate\Database\Eloquent\Model;
+use RuntimeException;
 
 final readonly class WriteQuotes
 {
@@ -22,10 +23,18 @@ final readonly class WriteQuotes
      */
     public function update(Model $record, array $attributes): Quote
     {
-        $record->fill($attributes);
-        $record->save();
+        return $record->getConnection()->transaction(function () use ($record, $attributes): Quote {
+            $quote = Quote::query()->whereKey($record->getKey())->lockForUpdate()->firstOrFail();
 
-        return $record;
+            if ($quote->order_id !== null) {
+                throw new RuntimeException('An ordered quote cannot be edited.');
+            }
+
+            $quote->fill($attributes);
+            $quote->save();
+
+            return $quote;
+        });
     }
 
     /**
