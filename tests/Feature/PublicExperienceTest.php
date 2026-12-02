@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Features\Advisor\Actions\SubmitAdvisorBrief;
 use App\Features\Advisor\EntryPoints\Livewire\MediaAdvisor;
+use App\Features\Advisor\Models\AdvisorSession;
 use App\Features\Catalog\EntryPoints\Livewire\MediaExplorer;
 use App\Features\Catalog\Support\MediaDirectory;
 use App\Features\Clients\Api\ListsCampaigns;
@@ -542,9 +544,23 @@ class PublicExperienceTest extends TestCase
             ->set('consent', true)
             ->call('submit')
             ->assertHasNoErrors()
+            ->assertSet('submitted', true)
+            ->call('submit')
             ->assertSet('submitted', true);
 
         $this->assertDatabaseHas('enquiries', ['source' => 'media_advisor']);
+        $this->assertDatabaseCount('enquiries', 1);
+
+        $session = AdvisorSession::query()->firstOrFail();
+        $originalEnquiry = $session->enquiry_id;
+        $partyCount = Party::query()->count();
+
+        $retry = app(SubmitAdvisorBrief::class)->handle($session, ['name' => 'Retry', 'email' => 'retry@example.com'], true);
+
+        $this->assertSame($originalEnquiry, $retry->enquiry_id);
+        $this->assertSame('Test Planner', $retry->requester_name);
+        $this->assertDatabaseCount('enquiries', 1);
+        $this->assertDatabaseCount('parties', $partyCount);
     }
 
     public function test_contact_intake_uses_unique_slugs_without_claiming_directory_identifiers(): void
