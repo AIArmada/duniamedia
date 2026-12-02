@@ -30,6 +30,10 @@ final readonly class ReserveCapacity implements ReservesCapacity
             throw new RuntimeException("Inventory window {$inventoryWindowId} was not found.");
         }
 
+        if ($window->status !== 'open' || $window->closed_at !== null || $window->ends_at <= now() || $window->ends_at <= $window->starts_at) {
+            throw new RuntimeException('Inventory window is not available for new reservations.');
+        }
+
         return $this->capacity->handle($window);
     }
 

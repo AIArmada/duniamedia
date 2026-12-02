@@ -265,6 +265,51 @@ class PricingAndCapacityTest extends TestCase
         }
     }
 
+    public function test_capacity_lookup_rejects_closed_and_invalid_windows(): void
+    {
+        $pool = InventoryPool::query()->create([
+            'placement_id' => (string) \Illuminate\Support\Str::uuid7(),
+            'unit_code' => 'spot',
+            'capacity_model' => 'quantity',
+        ]);
+        $capacity = app(ReservesCapacity::class);
+        $service = app(ScopedCapacityReservationServiceInterface::class);
+
+        foreach ([
+            ['status' => 'closed'],
+            ['closed_at' => now()],
+            ['starts_at' => now()->subDays(2), 'ends_at' => now()->subDay()],
+            ['starts_at' => now()->addDays(2), 'ends_at' => now()->addDay()],
+        ] as $attributes) {
+            $window = InventoryWindow::query()->create($attributes + [
+                'pool_id' => $pool->id,
+                'starts_at' => now(),
+                'ends_at' => now()->addMonth(),
+                'capacity' => 2,
+                'status' => 'open',
+            ]);
+
+            try {
+                $capacity->poolForWindow($window->id);
+                $this->fail('Unavailable inventory windows must not be provisioned.');
+            } catch (\RuntimeException $exception) {
+                $this->assertSame('Inventory window is not available for new reservations.', $exception->getMessage());
+            }
+
+            $this->assertNull($service->available('placement:'.$pool->placement_id, 'window:'.$window->id));
+        }
+
+        $future = InventoryWindow::query()->create([
+            'pool_id' => $pool->id,
+            'starts_at' => now()->addDay(),
+            'ends_at' => now()->addMonth(),
+            'capacity' => 2,
+            'status' => 'open',
+        ]);
+        $keys = $capacity->poolForWindow($future->id);
+        $this->assertSame(2, $service->available($keys['resource_key'], $keys['scope_key']));
+    }
+
     public function test_capacity_provisioning_rejects_orphaned_windows(): void
     {
         $window = InventoryWindow::query()->create([
