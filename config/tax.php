@@ -11,9 +11,9 @@ return [
     |--------------------------------------------------------------------------
     */
     'database' => [
-        'json_column_type' => env('TAX_JSON_COLUMN_TYPE', 'jsonb'),
         'tables' => [
             'tax_zones' => $tablePrefix . 'tax_zones',
+            'tax_zone_areas' => $tablePrefix . 'tax_zone_areas',
             'tax_rates' => $tablePrefix . 'tax_rates',
             'tax_classes' => $tablePrefix . 'tax_classes',
             'tax_exemptions' => $tablePrefix . 'tax_exemptions',
@@ -38,14 +38,15 @@ return [
     | Features
     |--------------------------------------------------------------------------
     */
+    'owner' => [
+        'enabled' => env('TAX_OWNER_ENABLED', false),
+        'include_global' => false,
+        'auto_assign_on_create' => env('TAX_OWNER_AUTO_ASSIGN', true),
+    ],
+
     'features' => [
         'enabled' => env('TAX_ENABLED', true),
 
-        'owner' => [
-            'enabled' => env('TAX_OWNER_ENABLED', false),
-            'include_global' => false,
-            'auto_assign_on_create' => env('TAX_OWNER_AUTO_ASSIGN', true),
-        ],
 
         'zone_resolution' => [
             'use_customer_address' => true,

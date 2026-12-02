@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use AIArmada\Cart\Models\CartModel;
+use AIArmada\Cart\Features\LiveCart\Models\CartModel;
 use App\Features\Identity\Models\Party;
 use App\Features\Sales\EntryPoints\Livewire\CampaignPlanBuilder;
 use App\Features\Sales\EntryPoints\Livewire\CampaignPlans;

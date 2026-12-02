@@ -30,15 +30,16 @@ return [
     | Features/Behavior
     |--------------------------------------------------------------------------
     */
+    'owner' => [
+        'enabled' => env('PRICING_OWNER_ENABLED', false),
+        'include_global' => false,
+        'auto_assign_on_create' => true,
+    ],
+
     'features' => [
         'promotional' => [
             'enabled' => env('PRICING_PROMOTIONAL_ENABLED', false),
         ],
 
-        'owner' => [
-            'enabled' => env('PRICING_OWNER_ENABLED', false),
-            'include_global' => false,
-            'auto_assign_on_create' => true,
-        ],
     ],
 ];

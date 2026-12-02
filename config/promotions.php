@@ -30,12 +30,13 @@ return [
     | Features
     |--------------------------------------------------------------------------
     */
+    'owner' => [
+        'enabled' => false,
+        'include_global' => false,
+        'auto_assign_on_create' => true,
+    ],
+
     'features' => [
-        'owner' => [
-            'enabled' => false,
-            'include_global' => false,
-            'auto_assign_on_create' => true,
-        ],
     ],
 
 ];

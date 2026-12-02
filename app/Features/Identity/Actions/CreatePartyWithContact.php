@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Identity\Actions;
 
-use AIArmada\Contacting\Actions\CreateContactMethodAction;
+use AIArmada\Contacting\Features\ContactMethods\Actions\CreateContactMethodAction;
 use AIArmada\Persons\Models\Person;
 use App\Features\Identity\Models\Organization;
 use App\Features\Identity\Models\Party;

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Sales\Persistence;
 
 use AIArmada\Cart\Facades\Cart;
-use AIArmada\Cart\Models\CartModel;
+use AIArmada\Cart\Features\LiveCart\Models\CartModel;
 use AIArmada\Products\Models\Product;
 use Illuminate\Support\Str;
 

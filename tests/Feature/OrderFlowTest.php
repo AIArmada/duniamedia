@@ -2,8 +2,8 @@
 
 namespace Tests\Feature;
 
-use AIArmada\Inventory\Services\Stock\ScopedCapacityReservationService;
-use AIArmada\Orders\Actions\CancelOrder;
+use AIArmada\Inventory\Contracts\ScopedCapacityReservationServiceInterface;
+use AIArmada\Orders\Features\Lifecycle\Actions\CancelOrder;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Pricing\Models\Price;
 use AIArmada\Pricing\Models\PriceList;
@@ -146,7 +146,7 @@ class OrderFlowTest extends TestCase
         $this->assertSame(1, $order->items()->count());
 
         $capacity = app(EnsureCapacityPool::class);
-        $this->assertSame(0, app(ScopedCapacityReservationService::class)
+        $this->assertSame(0, app(ScopedCapacityReservationServiceInterface::class)
             ->available($capacity->resourceKey($window), $capacity->scopeKey($window)));
 
         $same = app(AcceptQuote::class)->execute($quote->id, $seller->id);
@@ -156,7 +156,7 @@ class OrderFlowTest extends TestCase
         app(RecordOrderPayment::class)->execute($order, 162000, 'manual', 'TEST-PAYMENT');
 
         $this->assertSame(1, $order->payments()->count());
-        $this->assertSame('committed', app(ScopedCapacityReservationService::class)
+        $this->assertSame('committed', app(ScopedCapacityReservationServiceInterface::class)
             ->find('order:'.$order->order_number)->state);
     }
 
@@ -250,12 +250,12 @@ class OrderFlowTest extends TestCase
 
         $order = app(AcceptQuote::class)->execute($quote->id, $seller->id);
 
-        $this->assertSame('held', app(ScopedCapacityReservationService::class)
+        $this->assertSame('held', app(ScopedCapacityReservationServiceInterface::class)
             ->find('order:'.$order->order_number)->state);
 
         app(CancelOrder::class)->execute($order, 'Customer withdrew', $seller->id);
 
-        $this->assertSame('released', app(ScopedCapacityReservationService::class)
+        $this->assertSame('released', app(ScopedCapacityReservationServiceInterface::class)
             ->find('order:'.$order->order_number)->state);
     }
 }
