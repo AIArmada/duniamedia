@@ -25,8 +25,7 @@ class PageRecordLabelsTest extends TestCase
         $page = new LengthAwarePaginator([$first, $duplicate, $second, $missing, $unassigned], 6, 5, 1);
         $nextPage = new Collection([$next]);
         $livewire = Mockery::mock(HasTable::class);
-        $livewire->shouldReceive('getTableRecords')->times(5)->andReturn($page);
-        $livewire->shouldReceive('getTableRecords')->once()->andReturn($nextPage);
+        $livewire->shouldReceive('getTableRecords')->times(6)->andReturn($page, $page, $page, $page, $page, $nextPage);
         $batches = [];
         $state = PageRecordLabels::using('party_id', function (string ...$ids) use (&$batches): array {
             $batches[] = $ids;

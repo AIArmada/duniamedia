@@ -87,43 +87,45 @@ class MediaExplorer extends Component
 
     public function render()
     {
-        $query = Product::query()
-            ->where('status', 'active')
-            ->where('slug', 'not like', 'demo-creator-%')
-            ->whereHas('mediaProfile')
-            ->with('media')
-            ->when($this->search !== '', fn ($query) => $query->where(function ($sub) {
-                $search = '%'.$this->search.'%';
-
-                $sub->where('name', 'like', $search)
-                    ->orWhere('short_description', 'like', $search)
-                    ->orWhere('description', 'like', $search)
-                    ->orWhereHas('mediaProfile', fn ($profile) => $profile
-                        ->where('channel_label', 'like', $search)
-                        ->orWhere('audience_label', 'like', $search)
-                        ->orWhere('location_label', 'like', $search)
-                        ->orWhereIn('media_owner_party_id', $this->ownerIdsMatching($search)))
-                    ->orWhereHas('mediaProfile.placement.formats', fn ($format) => $format->where('name', 'like', $search));
-            }))
-            ->when($this->platform === 'traditional', fn ($query) => $query->whereHas('mediaProfile', fn ($profile) => $profile->whereIn('medium', self::TRADITIONAL_MEDIA)))
-            ->when($this->platform === 'digital', fn ($query) => $query->whereHas('mediaProfile', fn ($profile) => $profile->whereIn('medium', self::DIGITAL_MEDIA)))
-            ->when($this->medium !== 'all', fn ($query) => $query->whereHas('mediaProfile', fn ($profile) => $profile->where('medium', $this->medium)))
-            ->when($this->format !== 'all', fn ($query) => $query->whereHas('mediaProfile.placement.formats', fn ($format) => $format->where('format_code', $this->format)))
+        $profiles = MediaProfile::query()
+            ->select('product_id')
+            ->when($this->platform === 'traditional', fn ($query) => $query->whereIn('medium', self::TRADITIONAL_MEDIA))
+            ->when($this->platform === 'digital', fn ($query) => $query->whereIn('medium', self::DIGITAL_MEDIA))
+            ->when($this->medium !== 'all', fn ($query) => $query->where('medium', $this->medium))
+            ->when($this->format !== 'all', fn ($query) => $query->whereHas('placement.formats', fn ($format) => $format->where('format_code', $this->format)))
             ->when($this->owner !== 'all', function ($query) {
                 $ownerId = $this->ownerIdForSlug();
 
-                return $query->whereHas('mediaProfile', fn ($profile) => $profile->whereIn('media_owner_party_id', $ownerId === null ? [] : [$ownerId]));
+                return $query->whereIn('media_owner_party_id', $ownerId === null ? [] : [$ownerId]);
             })
-            ->when($this->channel !== 'all', fn ($query) => $query->whereHas('mediaProfile', fn ($profile) => $profile->where('channel_label', $this->channel)))
-            ->when($this->location !== 'all', fn ($query) => $query->whereHas('mediaProfile', fn ($profile) => $profile->where('location_label', $this->location)))
-            ->when($this->availability !== 'all', fn ($query) => $query->whereHas('mediaProfile', fn ($profile) => $profile->where('availability_status', $this->availability)));
+            ->when($this->channel !== 'all', fn ($query) => $query->where('channel_label', $this->channel))
+            ->when($this->location !== 'all', fn ($query) => $query->where('location_label', $this->location))
+            ->when($this->availability !== 'all', fn ($query) => $query->where('availability_status', $this->availability))
+            ->when($this->budget !== 'any', fn ($query) => $query->where(fn ($profile) => $profile->whereNull('price_from')->orWhere('price_from', '<=', (int) $this->budget)));
 
-        if ($this->budget !== 'any') {
-            $ceiling = (int) $this->budget;
-            $query->whereHas('mediaProfile', function ($profile) use ($ceiling) {
-                $profile->whereNull('price_from')->orWhere('price_from', '<=', $ceiling);
+        $query = Product::query()
+            ->where('status', 'active')
+            ->where('slug', 'not like', 'demo-creator-%')
+            ->whereIn('id', $profiles)
+            ->with('media')
+            ->when($this->search !== '', function ($query) {
+                $search = '%'.$this->search.'%';
+                $ownerIds = $this->ownerIdsMatching($search);
+                $matchingProfiles = MediaProfile::query()
+                    ->select('product_id')
+                    ->where(fn ($profile) => $profile
+                        ->where('channel_label', 'like', $search)
+                        ->orWhere('audience_label', 'like', $search)
+                        ->orWhere('location_label', 'like', $search)
+                        ->orWhereIn('media_owner_party_id', $ownerIds)
+                        ->orWhereHas('placement.formats', fn ($format) => $format->where('name', 'like', $search)));
+
+                return $query->where(fn ($sub) => $sub
+                    ->where('name', 'like', $search)
+                    ->orWhere('short_description', 'like', $search)
+                    ->orWhere('description', 'like', $search)
+                    ->orWhereIn('id', $matchingProfiles));
             });
-        }
 
         if ($this->sort === 'az') {
             $query->orderBy('name');

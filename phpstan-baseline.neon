@@ -13,11 +13,6 @@ parameters:
 			path: app/Features/Catalog/EntryPoints/Filament/ProductResource/Pages/EditProduct.php
 
 
-		-
-			message: '#^Relation ''mediaProfile'' is not found in AIArmada\\Products\\Models\\Product model\.$#'
-			identifier: larastan.relationExistence
-			count: 13
-			path: app/Features/Catalog/EntryPoints/Livewire/MediaExplorer.php
 
 		-
 			message: '#^Method App\\Features\\Catalog\\Models\\MediaAsset\:\:placements\(\) should return Illuminate\\Database\\Eloquent\\Relations\\HasMany but returns Illuminate\\Database\\Eloquent\\Relations\\HasManyThrough\<App\\Features\\Catalog\\Models\\Placement, App\\Features\\Catalog\\Models\\AssetSurface, \$this\(App\\Features\\Catalog\\Models\\MediaAsset\)\>\.$#'
@@ -389,17 +384,7 @@ parameters:
 			count: 1
 			path: app/Features/Sales/EntryPoints/Console/GenerateProposalLink.php
 
-		-
-			message: '#^Strict comparison using \=\=\= between string and null will always evaluate to false\.$#'
-			identifier: identical.alwaysFalse
-			count: 1
-			path: app/Features/Sales/EntryPoints/Filament/BookingResource.php
 
-		-
-			message: '#^Strict comparison using \=\=\= between string and null will always evaluate to false\.$#'
-			identifier: identical.alwaysFalse
-			count: 1
-			path: app/Features/Sales/EntryPoints/Filament/QuoteResource.php
 
 
 
