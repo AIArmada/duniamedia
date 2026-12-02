@@ -27,16 +27,13 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Features
+    | Owner scoping
     |--------------------------------------------------------------------------
     */
     'owner' => [
-        'enabled' => false,
-        'include_global' => false,
-        'auto_assign_on_create' => true,
-    ],
-
-    'features' => [
+        'enabled' => env('PROMOTIONS_OWNER_ENABLED', false),
+        'include_global' => env('PROMOTIONS_OWNER_INCLUDE_GLOBAL', false),
+        'auto_assign_on_create' => env('PROMOTIONS_OWNER_AUTO_ASSIGN_ON_CREATE', true),
     ],
 
 ];

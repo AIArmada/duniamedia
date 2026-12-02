@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Features\Catalog\Api\PresentsRateLines;
 use App\Features\Catalog\Models\RateCardEntry;
 use App\Features\Catalog\Models\RateCardSection;
 use App\Features\Identity\Models\User;
@@ -30,6 +31,7 @@ class RatePlanTest extends TestCase
 
         $entry = RateCardEntry::query()
             ->whereHas('rateSection', fn ($query) => $query->where('key', '!=', RateCardSection::MEDIA_VALUE_KEY))
+            ->where('is_plan_selectable', true)
             ->where('price_rm', '>', 0)
             ->firstOrFail();
 
@@ -79,7 +81,7 @@ class RatePlanTest extends TestCase
         $reference = RateCardEntry::query()->whereHas('rateSection', fn ($query) => $query->where('key', RateCardSection::MEDIA_VALUE_KEY))->firstOrFail();
         $investment = RateCardEntry::query()->whereHas('rateSection', fn ($query) => $query->where('key', 'zoomerz-sponsorship-media-investment'))->firstOrFail();
 
-        $preview = app(\App\Features\Catalog\Api\PresentsRateLines::class)->preview();
+        $preview = app(PresentsRateLines::class)->preview();
         $this->assertNotEmpty($preview);
         $homepage = $this->get('/')->assertOk();
         foreach ($preview as $line) {

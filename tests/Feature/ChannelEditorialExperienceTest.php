@@ -7,8 +7,8 @@ namespace Tests\Feature;
 use AIArmada\Products\Models\Product;
 use App\Features\Catalog\Models\MediaProperty;
 use App\Features\Catalog\Support\ChannelEditorial;
-use App\Features\Catalog\Support\MediaDirectory;
 use App\Features\Catalog\Support\MediaBrandTheme;
+use App\Features\Catalog\Support\MediaDirectory;
 use App\Features\Catalog\Support\RateCardPresenter;
 use Database\Seeders\MediaCatalogueSeeder;
 use Database\Seeders\RateCardContentSeeder;
@@ -46,6 +46,7 @@ class ChannelEditorialExperienceTest extends TestCase
 
                 if ($slug === 'media-prima' && $channel['slug'] === 'hot-fm') {
                     $response->assertSee('Get heard.')->assertSee('hotfm-page', false);
+
                     continue;
                 }
 
@@ -96,6 +97,7 @@ class ChannelEditorialExperienceTest extends TestCase
 
             if ($property->slug === 'media-prima-hot-fm') {
                 $response->assertSee('hotfm-page', false);
+
                 continue;
             }
 
@@ -114,10 +116,12 @@ class ChannelEditorialExperienceTest extends TestCase
                     ->assertSee('id="channel-rate-'.$section['id'].'"', false);
 
                 foreach ($section['entries'] as $entry) {
-                    if ($section['is_media_value'] || $entry['price'] === null || $entry['price'] <= 0) {
-                        $response->assertDontSee(route('plans.rate.add', $entry['id']), false);
-                    } else {
+                    $addable = ! $section['is_media_value'] && $entry['price'] !== null && $entry['price'] > 0 && ($entry['selectable'] ?? true);
+
+                    if ($addable) {
                         $response->assertSee(route('plans.rate.add', $entry['id']), false);
+                    } else {
+                        $response->assertDontSee(route('plans.rate.add', $entry['id']), false);
                     }
                 }
             }
@@ -206,19 +210,41 @@ class ChannelEditorialExperienceTest extends TestCase
         }
     }
 
-    public function test_generated_owner_artwork_has_clear_provenance(): void
+    public function test_owner_hero_imagery_ships_with_attributable_provenance(): void
     {
-        foreach (['astro', 'rtm', 'bernama', 'outdoor-media', 'cinema-ads', 'ktm'] as $slug) {
-            $path = 'assets/editorial/owners/'.$slug.'-hero.webp';
-            $this->assertFileExists(public_path($path));
-            $this->get(route('media.owner', $slug))
-                ->assertOk()->assertSee($path)->assertSee('Illustrative media environment');
+        /** @var array<string, array<string, mixed>> $editorials */
+        $editorials = require resource_path('data/media-owner-editorial.php');
+
+        foreach ($editorials as $slug => $editorial) {
+            $hero = $editorial['hero'] ?? null;
+
+            $this->assertIsString($hero, $slug);
+            $this->assertFileExists(public_path($hero));
+
+            $response = $this->get(route('media.owner', $slug))
+                ->assertOk()
+                ->assertSee($hero);
+
+            if (! empty($editorial['hero_credit'])) {
+                $response->assertSee($editorial['hero_credit']);
+            }
+
+            if (! empty($editorial['hero_source'])) {
+                $response->assertSee('href="'.$editorial['hero_source'].'" target="_blank" rel="noopener noreferrer"', false);
+            }
+
+            if (str_ends_with($hero, '.svg')) {
+                $response->assertSee('Illustration');
+            } elseif (str_starts_with($hero, 'assets/editorial/')) {
+                $response->assertSee('Illustrative media environment');
+            }
         }
 
         $this->get(route('media.owner', 'media-prima'))
             ->assertOk()->assertSee('assets/home/tv3-newsroom.webp')
             ->assertSee('assets/home/big-tree-klcc.webp');
     }
+
     public function test_brand_themes_cover_every_owner_and_campaign_pathway(): void
     {
         $layouts = [];
@@ -276,5 +302,4 @@ class ChannelEditorialExperienceTest extends TestCase
         $this->assertSame('#500038', $unsafe['accent']);
         $this->assertStringNotContainsString('display:none', $unsafe['style']);
     }
-
 }

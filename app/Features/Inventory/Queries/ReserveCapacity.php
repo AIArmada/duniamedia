@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\Inventory\Queries;
 
-use AIArmada\Inventory\Data\ScopedCapacityLine;
 use AIArmada\Inventory\Contracts\ScopedCapacityReservationServiceInterface;
+use AIArmada\Inventory\Data\ScopedCapacityLine;
 use App\Features\Inventory\Actions\EnsureCapacityPool;
 use App\Features\Inventory\Api\ReservesCapacity;
 use App\Features\Inventory\Models\InventoryWindow;

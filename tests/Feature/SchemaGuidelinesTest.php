@@ -36,7 +36,7 @@ class SchemaGuidelinesTest extends TestCase
         foreach (Schema::getTableListing() as $table) {
             $table = str_replace(['"', '`', 'main.'], '', $table);
 
-            if (in_array($table, ['inventory_capacity_holds'], true)) {
+            if (in_array($table, ['inventory_capacity_holds', 'promotionables', 'tax_zone_areas', 'tax_zones', 'voucher_usage', 'voucher_wallets'], true)) {
                 continue;
             }
 

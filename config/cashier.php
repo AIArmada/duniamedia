@@ -32,7 +32,6 @@ return [
     'gateways' => [
         'stripe' => [
             'driver' => 'stripe',
-            'secret' => env('STRIPE_SECRET'),
             'webhook_secret' => env('STRIPE_WEBHOOK_SECRET'),
             'currency' => $stripeCurrency,
             'currency_locale' => $stripeCurrencyLocale,
@@ -52,6 +51,10 @@ return [
             'color' => 'emerald',
             'dashboard_url' => 'https://gate.chip-in.asia',
         ],
+    ],
+
+    'billing' => [
+        'max_amount_minor' => env('CASHIER_MAX_AMOUNT_MINOR', 100_000_000),
     ],
 
     /*

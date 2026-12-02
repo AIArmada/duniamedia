@@ -12,14 +12,11 @@ class TaxSeeder extends Seeder
 {
     public function run(): void
     {
-        $country = AddressCountry::query()->where('iso2', 'MY')->firstOrFail();
-
         $zone = TaxZone::query()->updateOrCreate(
             ['code' => 'MY'],
             [
                 'name' => 'Malaysia',
-                'country_id' => $country->id,
-                'jurisdiction_level' => 'national',
+                'country_id' => AddressCountry::query()->where('iso2', 'MY')->value('id'),
                 'is_default' => true,
                 'is_active' => true,
             ],

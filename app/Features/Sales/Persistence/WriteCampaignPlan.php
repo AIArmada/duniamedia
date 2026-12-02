@@ -12,7 +12,9 @@ use Illuminate\Support\Str;
 
 final readonly class WriteCampaignPlan
 {
-    public function __construct(private MarkCartConverted $convertCart) {}
+    public function __construct(
+        private MarkCartConverted $markCartConverted,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $metadata
@@ -69,7 +71,7 @@ final readonly class WriteCampaignPlan
 
     public function markConverted(CartModel $plan): void
     {
-        $this->convertCart->execute($plan);
+        $this->markCartConverted->execute($plan);
     }
 
     public function delete(CartModel $plan): void

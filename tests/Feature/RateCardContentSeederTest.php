@@ -19,9 +19,9 @@ class RateCardContentSeederTest extends TestCase
         $this->seed(MediaCatalogueSeeder::class);
         $this->seed(RateCardContentSeeder::class);
 
-        $this->assertSame(38, RateCardSection::query()->distinct()->count('product_id'));
-        $this->assertSame(388, RateCardSection::query()->count());
-        $this->assertSame(2023, RateCardEntry::query()->whereNotNull('section_id')->count());
+        $this->assertSame(40, RateCardSection::query()->distinct()->count('product_id'));
+        $this->assertSame(398, RateCardSection::query()->count());
+        $this->assertSame(2059, RateCardEntry::query()->whereNotNull('section_id')->count());
         $this->assertSame(0, RateCardEntry::query()->whereNull('section_id')->count());
         $this->assertSame(0, RateCardSection::query()->whereDoesntHave('channels')->count());
         $this->assertSame(0, RateCardSection::query()->whereDoesntHave('entries')->count());
@@ -47,8 +47,8 @@ class RateCardContentSeederTest extends TestCase
         $this->seed(MediaCatalogueSeeder::class);
         $this->seed(RateCardContentSeeder::class);
 
-        $this->assertSame(388, RateCardSection::query()->count());
-        $this->assertSame(2023, RateCardEntry::query()->whereNotNull('section_id')->count());
+        $this->assertSame(398, RateCardSection::query()->count());
+        $this->assertSame(2059, RateCardEntry::query()->whereNotNull('section_id')->count());
         $this->assertGreaterThan(0, MediaProperty::query()->where('property_type', 'channel')->count());
     }
 }

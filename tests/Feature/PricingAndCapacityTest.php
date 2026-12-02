@@ -2,8 +2,8 @@
 
 namespace Tests\Feature;
 
-use AIArmada\Inventory\Data\ScopedCapacityLine;
 use AIArmada\Inventory\Contracts\ScopedCapacityReservationServiceInterface;
+use AIArmada\Inventory\Data\ScopedCapacityLine;
 use AIArmada\Orders\Events\OrderCanceled;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Pricing\Models\Price;

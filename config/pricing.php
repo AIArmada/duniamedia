@@ -25,21 +25,20 @@ return [
         'currency' => 'MYR',
     ],
 
+    'owner' => [
+        'enabled' => env('PRICING_OWNER_ENABLED', false),
+        'include_global' => env('PRICING_OWNER_INCLUDE_GLOBAL', false),
+        'auto_assign_on_create' => env('PRICING_OWNER_AUTO_ASSIGN_ON_CREATE', true),
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Features/Behavior
     |--------------------------------------------------------------------------
     */
-    'owner' => [
-        'enabled' => env('PRICING_OWNER_ENABLED', false),
-        'include_global' => false,
-        'auto_assign_on_create' => true,
-    ],
-
     'features' => [
         'promotional' => [
             'enabled' => env('PRICING_PROMOTIONAL_ENABLED', false),
         ],
-
     ],
 ];

@@ -14,6 +14,10 @@ use Illuminate\Support\Str;
 
 final readonly class CreatePartyWithContact
 {
+    public function __construct(
+        private CreateContactMethodAction $contactMethods,
+    ) {}
+
     /**
      * @param  array{name: string, email?: string|null, phone?: string|null, company?: string|null}  $data
      */
@@ -70,14 +74,12 @@ final readonly class CreatePartyWithContact
      */
     private function attachContactMethods(Party $party, array $data): void
     {
-        $action = app(CreateContactMethodAction::class);
-
         foreach (['email' => $data['email'] ?? null, 'phone' => $data['phone'] ?? null] as $type => $value) {
             if (! is_string($value) || trim($value) === '') {
                 continue;
             }
 
-            $action->execute($party, [
+            $this->contactMethods->execute($party, [
                 'type' => $type,
                 'purpose' => 'general',
                 'value' => trim($value),

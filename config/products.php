@@ -36,15 +36,14 @@ return [
         'currency' => 'MYR',
     ],
 
-    /* Features / Behavior */
     'owner' => [
-        'enabled' => false,
-        'include_global' => false,
-        'auto_assign_on_create' => true,
+        'enabled' => env('PRODUCTS_OWNER_ENABLED', false),
+        'include_global' => env('PRODUCTS_OWNER_INCLUDE_GLOBAL', false),
+        'auto_assign_on_create' => env('PRODUCTS_OWNER_AUTO_ASSIGN_ON_CREATE', true),
     ],
 
+    /* Features / Behavior */
     'features' => [
-
         'variants' => [
             'sku_pattern' => '{parent_sku}-{option_codes}',
             'max_generated' => 200,
