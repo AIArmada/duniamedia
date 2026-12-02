@@ -7,6 +7,7 @@ namespace App\Features\Identity\Queries;
 use App\Features\Identity\Api\PartySummary;
 use App\Features\Identity\Api\ResolvesParties;
 use App\Features\Identity\Models\Party;
+use Illuminate\Support\Str;
 
 final readonly class FindParties implements ResolvesParties
 {
@@ -15,6 +16,8 @@ final readonly class FindParties implements ResolvesParties
      */
     public function summariesByIds(string ...$ids): array
     {
+        $ids = array_values(array_unique(array_filter($ids, Str::isUuid(...))));
+
         if ($ids === []) {
             return [];
         }
@@ -55,12 +58,14 @@ final readonly class FindParties implements ResolvesParties
 
     public function displayName(string $id): ?string
     {
-        return Party::query()->whereKey($id)->value('display_name');
+        return Str::isUuid($id) ? Party::query()->whereKey($id)->value('display_name') : null;
     }
 
     /** @return array<string, string> */
     public function displayNamesByIds(string ...$ids): array
     {
+        $ids = array_values(array_unique(array_filter($ids, Str::isUuid(...))));
+
         if ($ids === []) {
             return [];
         }
@@ -70,6 +75,10 @@ final readonly class FindParties implements ResolvesParties
 
     public function logoUrl(string $id): ?string
     {
+        if (! Str::isUuid($id)) {
+            return null;
+        }
+
         $url = Party::query()->find($id)?->displayLogo();
 
         return $url === '' ? null : $url;

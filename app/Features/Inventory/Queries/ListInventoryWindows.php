@@ -26,7 +26,7 @@ final readonly class ListInventoryWindows implements ListsInventoryWindows
         $like = '%'.trim($search).'%';
 
         return InventoryWindow::query()
-            ->where(fn ($query) => $query->whereLike('starts_at', $like)->orWhereLike('ends_at', $like))
+            ->where(fn ($query) => $query->whereRaw('CAST(starts_at AS TEXT) LIKE ?', [$like])->orWhereRaw('CAST(ends_at AS TEXT) LIKE ?', [$like]))
             ->orderBy('starts_at')
             ->orderBy('id')
             ->limit(50)

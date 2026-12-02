@@ -281,6 +281,28 @@ class MediaCatalogueTest extends TestCase
         $this->assertSame(0, DB::table('rate_card_section_media_property')->where('media_property_id', $channel->id)->count());
     }
 
+    public function test_party_reads_validate_and_deduplicate_identifiers(): void
+    {
+        $party = Party::factory()->create();
+        $parties = app(ResolvesParties::class);
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        try {
+            $this->assertSame([], $parties->summariesByIds('invalid'));
+            $this->assertSame([], $parties->displayNamesByIds('invalid'));
+            $this->assertNull($parties->displayName('invalid'));
+            $this->assertNull($parties->logoUrl('invalid'));
+            $this->assertSame([], DB::getQueryLog());
+            $this->assertSame([$party->id => $party->display_name], $parties->displayNamesByIds($party->id, 'invalid', $party->id));
+            $this->assertSame([$party->id], DB::getQueryLog()[0]['bindings']);
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+    }
+
     public function test_invalid_deck_metadata_ids_do_not_query_the_database(): void
     {
         $catalogue = app(PresentsMedia::class);

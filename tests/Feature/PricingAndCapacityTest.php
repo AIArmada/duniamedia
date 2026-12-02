@@ -16,6 +16,7 @@ use App\Features\Catalog\Models\Placement;
 use App\Features\Catalog\Support\CataloguePricing;
 use App\Features\Identity\Models\Party;
 use App\Features\Inventory\Actions\EnsureCapacityPool;
+use App\Features\Inventory\Api\ListsInventoryWindows;
 use App\Features\Inventory\Models\InventoryPool;
 use App\Features\Inventory\Models\InventoryWindow;
 use App\Features\Sales\EntryPoints\Livewire\QuoteBuilder;
@@ -140,6 +141,26 @@ class PricingAndCapacityTest extends TestCase
             DB::disableQueryLog();
             DB::flushQueryLog();
         }
+    }
+
+    public function test_inventory_window_search_matches_date_labels(): void
+    {
+        $pool = InventoryPool::query()->create([
+            'placement_id' => (string) \Illuminate\Support\Str::uuid(),
+            'unit_code' => 'spot',
+            'capacity_model' => 'quantity',
+        ]);
+        $window = InventoryWindow::query()->create([
+            'pool_id' => $pool->id,
+            'starts_at' => '2026-05-01 00:00:00',
+            'ends_at' => '2026-06-01 00:00:00',
+            'capacity' => 1,
+        ]);
+        $windows = app(ListsInventoryWindows::class);
+
+        $this->assertSame([$window->id => '2026-05-01 -> 2026-06-01'], $windows->searchOptions('2026-05'));
+        $this->assertSame([$window->id => '2026-05-01 -> 2026-06-01'], $windows->searchOptions('2026-06-01'));
+        $this->assertSame([], $windows->searchOptions('2027'));
     }
 
     public function test_capacity_provisioning_respects_zero_and_updates_without_discarding_holds(): void
