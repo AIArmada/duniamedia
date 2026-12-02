@@ -95,6 +95,9 @@ class RatePlanTest extends TestCase
 
         $this->assertNotEmpty($preview);
         $this->assertCount(1, $sectionQueries);
+        $rates = app(PresentsRateLines::class)->findMany($investment->id, $reference->id, $investment->id, 'invalid');
+        $this->assertSame([$investment->id], array_keys($rates));
+        $this->assertTrue($rates[$investment->id]->isPriced());
         $homepage = $this->get('/')->assertOk();
         foreach ($preview as $line) {
             $homepage->assertSee(route('plans.rate.add', $line->id), false);

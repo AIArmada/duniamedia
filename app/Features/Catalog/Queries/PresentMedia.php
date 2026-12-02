@@ -13,6 +13,7 @@ use App\Features\Catalog\Support\MediaOffer;
 use App\Features\Catalog\Support\RateCardPresenter;
 use App\Features\Identity\Api\ResolvesParties;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
 
 final readonly class PresentMedia implements PresentsMedia
 {
@@ -132,7 +133,15 @@ final readonly class PresentMedia implements PresentsMedia
 
     public function contains(string $productId): bool
     {
-        return $this->baseQuery()->whereKey($productId)->exists();
+        return Str::isUuid($productId) && $this->baseQuery()->whereKey($productId)->exists();
+    }
+
+    /** @return list<string> */
+    public function availableIds(string ...$productIds): array
+    {
+        $ids = array_values(array_unique(array_filter($productIds, Str::isUuid(...))));
+
+        return $ids === [] ? [] : $this->baseQuery()->whereKey($ids)->pluck('id')->all();
     }
 
     /**

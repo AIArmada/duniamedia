@@ -34,6 +34,9 @@ interface PresentsMedia
 
     public function contains(string $productId): bool;
 
+    /** @return list<string> */
+    public function availableIds(string ...$productIds): array;
+
     /**
      * Every active catalogue offer, featured first.
      *

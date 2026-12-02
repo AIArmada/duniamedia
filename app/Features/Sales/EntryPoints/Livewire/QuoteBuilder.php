@@ -9,6 +9,7 @@ use AIArmada\Products\Models\Product;
 use App\Features\Catalog\Api\PresentsMedia;
 use App\Features\Catalog\Api\PresentsRateLines;
 use App\Features\Catalog\Api\PricesMedia;
+use App\Features\Catalog\Api\RateLineView;
 use App\Features\Clients\Api\ListsServices;
 use App\Features\Identity\Api\ResolvesParties;
 use App\Features\Sales\Actions\RequestQuote;
@@ -186,8 +187,6 @@ class QuoteBuilder extends Component
             $locked = CartModel::query()->whereKey($plan->id)->whereNull('checked_out_at')->lockForUpdate()->firstOrFail();
             $this->persistDetails($locked);
             $summary = $plans->summary($locked);
-            $pricing = app(PricesMedia::class);
-            $media = app(PresentsMedia::class);
             $lines = [];
 
             if ($summary['items']->isEmpty()) {
@@ -195,11 +194,13 @@ class QuoteBuilder extends Component
                 throw ValidationException::withMessages(['media' => 'Select at least one media opportunity.']);
             }
 
+            $details = $this->lineDetails($summary['items']);
+
             foreach ($summary['items'] as $item) {
                 $id = (string) $item->attributes->get('product_id');
                 $rateEntryId = $item->attributes->get('rate_entry_id');
-                $rateLine = is_string($rateEntryId) ? app(PresentsRateLines::class)->find($rateEntryId) : null;
-                if (! $media->contains($id) || ($rateEntryId !== null && (! $rateLine || ! $rateLine->isPriced() || $rateLine->productId !== $id))) {
+                $rateLine = is_string($rateEntryId) ? ($details['rates'][$rateEntryId] ?? null) : null;
+                if (! isset($details['available'][$id]) || ($rateEntryId !== null && (! $rateLine || ! $rateLine->isPriced() || $rateLine->productId !== $id))) {
                     $this->step = 'media';
                     throw ValidationException::withMessages(['media' => 'Remove unavailable media before submitting.']);
                 }
@@ -207,9 +208,9 @@ class QuoteBuilder extends Component
                 $lines[] = [
                     'product_id' => $id,
                     'name' => $item->name,
-                    'unit_code' => $rateLine ? $rateLine->unit : $pricing->unitCode($id),
+                    'unit_code' => $rateLine ? $rateLine->unit : ($details['prices'][$id]['unit_code'] ?? null),
                     'quantity' => (int) $item->quantity,
-                    'unit_price' => ($rateLine || $pricing->isPubliclyPriced($id)) ? $item->price / 100 : 0,
+                    'unit_price' => ($rateLine || ($details['prices'][$id]['publicly_priced'] ?? false)) ? $item->price / 100 : 0,
                     'rate_entry_id' => $rateEntryId,
                 ];
             }
@@ -243,18 +244,18 @@ class QuoteBuilder extends Component
     {
         $plan = $this->reference === null ? $this->plan() : null;
         $summary = $plan ? app(PlanService::class)->summary($plan) : ['items' => collect(), 'subtotal' => 0, 'discount' => 0, 'total' => 0, 'conditions' => collect()];
-        $pricing = app(PricesMedia::class);
         $media = app(PresentsMedia::class);
-        $rows = $summary['items']->map(function ($item) use ($pricing, $media): array {
+        $details = $this->lineDetails($summary['items']);
+        $rows = $summary['items']->map(function ($item) use ($details): array {
             $id = (string) $item->attributes->get('product_id');
 
             $rateEntryId = $item->attributes->get('rate_entry_id');
-            $rateLine = is_string($rateEntryId) ? app(PresentsRateLines::class)->find($rateEntryId) : null;
-            $available = $media->contains($id) && ($rateEntryId === null || ($rateLine && $rateLine->isPriced() && $rateLine->productId === $id));
+            $rateLine = is_string($rateEntryId) ? ($details['rates'][$rateEntryId] ?? null) : null;
+            $available = isset($details['available'][$id]) && ($rateEntryId === null || ($rateLine && $rateLine->isPriced() && $rateLine->productId === $id));
 
             return [
                 'item' => $item,
-                'priced' => $available && ($rateLine !== null || $pricing->isPubliclyPriced($id)),
+                'priced' => $available && ($rateLine !== null || ($details['prices'][$id]['publicly_priced'] ?? false)),
                 'available' => $available,
             ];
         });
@@ -270,6 +271,34 @@ class QuoteBuilder extends Component
             'pageTitle' => 'Proposal Studio | Dunia Media',
             'metaDescription' => 'Review your campaign plan and request a verified media proposal.',
         ]);
+    }
+
+    /** @return array{available: array<string, true>, prices: array<string, array{unit_code: string|null, publicly_priced: bool}>, rates: array<string, RateLineView>} */
+    private function lineDetails(iterable $items): array
+    {
+        $productIds = [];
+        $standardIds = [];
+        $rateIds = [];
+
+        foreach ($items as $item) {
+            $id = (string) $item->attributes->get('product_id');
+            $productIds[$id] = $id;
+            $rateId = $item->attributes->get('rate_entry_id');
+
+            if (is_string($rateId)) {
+                $rateIds[$rateId] = $rateId;
+            } elseif ($rateId === null) {
+                $standardIds[$id] = $id;
+            }
+        }
+
+        $available = array_fill_keys(app(PresentsMedia::class)->availableIds(...array_values($productIds)), true);
+
+        return [
+            'available' => $available,
+            'prices' => app(PricesMedia::class)->quoteDetailsByProductIds(...array_values(array_intersect_key($standardIds, $available))),
+            'rates' => app(PresentsRateLines::class)->findMany(...array_values($rateIds)),
+        ];
     }
 
     private function plan(): ?CartModel

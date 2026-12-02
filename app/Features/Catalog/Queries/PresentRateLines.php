@@ -10,16 +10,35 @@ use App\Features\Catalog\Models\RateCardEntry;
 use App\Features\Catalog\Models\RateCardSection;
 use App\Features\Catalog\Support\MediaImage;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
 
 final readonly class PresentRateLines implements PresentsRateLines
 {
     public function find(string $rateLineId): ?RateLineView
     {
-        $entry = RateCardEntry::query()
-            ->with(['rateSection.channels', 'rateSection.product.mediaProfile'])
-            ->find($rateLineId);
+        return $this->findMany($rateLineId)[$rateLineId] ?? null;
+    }
 
-        return $entry === null ? null : $this->present($entry);
+    /** @return array<string, RateLineView> */
+    public function findMany(string ...$rateLineIds): array
+    {
+        $ids = array_values(array_unique(array_filter($rateLineIds, Str::isUuid(...))));
+
+        if ($ids === []) {
+            return [];
+        }
+
+        $views = [];
+
+        foreach ($this->publicRates()->whereKey($ids)->get() as $entry) {
+            $view = $this->present($entry);
+
+            if ($view !== null) {
+                $views[$entry->id] = $view;
+            }
+        }
+
+        return $views;
     }
 
     public function preview(): array

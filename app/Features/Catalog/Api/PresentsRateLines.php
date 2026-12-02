@@ -8,6 +8,9 @@ interface PresentsRateLines
 {
     public function find(string $rateLineId): ?RateLineView;
 
+    /** @return array<string, RateLineView> */
+    public function findMany(string ...$rateLineIds): array;
+
     /** @return list<RateLineView> */
     public function preview(): array;
 

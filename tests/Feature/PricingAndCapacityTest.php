@@ -8,6 +8,8 @@ use AIArmada\Orders\Events\OrderCanceled;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Pricing\Models\Price;
 use AIArmada\Pricing\Models\PriceList;
+use App\Features\Catalog\Api\PresentsMedia;
+use App\Features\Catalog\Api\PricesMedia;
 use App\Features\Catalog\Models\MediaProperty;
 use App\Features\Catalog\Models\Placement;
 use App\Features\Catalog\Support\CataloguePricing;
@@ -18,6 +20,7 @@ use App\Features\Inventory\Models\InventoryWindow;
 use App\Features\Sales\EntryPoints\Livewire\QuoteBuilder;
 use App\Features\Sales\Models\Quote;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\Concerns\CreatesMediaOffers;
 use Tests\TestCase;
@@ -75,6 +78,32 @@ class PricingAndCapacityTest extends TestCase
         $this->assertSame('1500.00', $quote->subtotal_amount);
         $this->assertSame('1500.00', $quote->lines()->firstOrFail()->unit_price);
         $this->assertTrue(app(CataloguePricing::class)->isCheckoutable($product->fresh()));
+    }
+
+    public function test_quote_catalogue_details_are_batched_and_only_active_offers_are_available(): void
+    {
+        $fixed = $this->createMediaOffer(['price' => 100000], ['pricing_mode' => 'fixed', 'unit_code' => 'spot']);
+        $request = $this->createMediaOffer([], ['pricing_mode' => 'on_request', 'unit_code' => 'month']);
+        $inactive = $this->createMediaOffer(['status' => 'draft']);
+
+        $available = app(PresentsMedia::class)->availableIds($fixed->id, $request->id, $inactive->id, $fixed->id, 'invalid');
+        $this->assertEqualsCanonicalizing([$fixed->id, $request->id], $available);
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        try {
+            $details = app(PricesMedia::class)->quoteDetailsByProductIds($fixed->id, $request->id, $fixed->id, 'invalid');
+            $profileQueries = array_filter(DB::getQueryLog(), fn (array $query): bool => preg_match('/^select\\s+\\*\\s+from\\s+["`]?media_profiles\\b/i', $query['query']) === 1);
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+
+        $this->assertCount(1, $profileQueries);
+        $this->assertSame(['unit_code' => 'spot', 'publicly_priced' => true], $details[$fixed->id]);
+        $this->assertSame(['unit_code' => 'month', 'publicly_priced' => false], $details[$request->id]);
+        $this->assertCount(2, $details);
     }
 
     public function test_inventory_window_maps_to_a_reservable_capacity_pool(): void
