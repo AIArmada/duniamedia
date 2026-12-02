@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Features\Sales\Actions;
 
+use AIArmada\Cart\Support\CartMoney;
 use App\Features\Identity\Api\ManagesParties;
 use App\Features\Sales\Models\Enquiry;
 use App\Features\Sales\Models\Quote;
 use App\Features\Sales\Models\QuoteLine;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 
 final readonly class RequestQuote
 {
@@ -30,7 +32,34 @@ final readonly class RequestQuote
         array $addons = [],
         array $campaign = [],
     ): string {
-        return DB::transaction(function () use ($buyer, $sellerPartyId, $subject, $brief, $lines, $addons, $campaign): string {
+        $subtotal = 0;
+        $allPublic = true;
+        $amounts = [];
+
+        foreach ($lines as $index => $line) {
+            $quantity = $line['quantity'];
+            $price = $line['unit_price'];
+
+            if ($quantity < 1 || $quantity > 2147483647 || ! is_finite($price) || $price < 0 || $price >= 10000000000000000) {
+                throw new InvalidArgumentException('Quote line quantity or price is outside the supported range.');
+            }
+
+            $minor = CartMoney::minorFromDecimal((string) $price, 'MYR');
+
+            if ($minor > intdiv(999999999999999999 - $subtotal, $quantity)) {
+                throw new InvalidArgumentException('Quote subtotal exceeds the supported integer range.');
+            }
+
+            $total = $minor * $quantity;
+            $subtotal += $total;
+            $allPublic = $allPublic && $minor > 0;
+            $amounts[$index] = [
+                'unit_price' => CartMoney::decimalFromMinor($minor, 'MYR'),
+                'line_total' => CartMoney::decimalFromMinor($total, 'MYR'),
+            ];
+        }
+
+        return DB::transaction(function () use ($buyer, $sellerPartyId, $subject, $brief, $lines, $addons, $campaign, $allPublic, $subtotal, $amounts): string {
             $buyerPartyId = $this->parties->createWithContact($buyer);
 
             $enquiry = Enquiry::query()->create([
@@ -45,8 +74,6 @@ final readonly class RequestQuote
 
             $reference = 'DM-'.now()->format('ymd').'-'.strtoupper(Str::random(6));
 
-            $allPublic = collect($lines)->every(fn (array $line): bool => $line['unit_price'] > 0);
-
             $quote = Quote::query()->create([
                 'enquiry_id' => $enquiry->id,
                 'seller_party_id' => $sellerPartyId,
@@ -57,13 +84,13 @@ final readonly class RequestQuote
                 'price_visibility' => 'private',
                 'notes' => 'Indicative only; subject to media-owner confirmation.',
                 'valid_until' => now()->addDays(14)->toDateString(),
-                'subtotal_amount' => $allPublic ? collect($lines)->sum(fn (array $line): float => $line['unit_price'] * $line['quantity']) : 0,
+                'subtotal_amount' => $allPublic ? CartMoney::decimalFromMinor($subtotal, 'MYR') : '0.00',
             ]);
 
             $records = [];
             $now = now();
 
-            foreach ($lines as $line) {
+            foreach ($lines as $index => $line) {
                 $records[] = [
                     'id' => (string) Str::uuid7(),
                     'quote_id' => $quote->id,
@@ -72,8 +99,8 @@ final readonly class RequestQuote
                     'description' => $line['name'],
                     'unit_code' => $line['unit_code'],
                     'quantity' => $line['quantity'],
-                    'unit_price' => $line['unit_price'],
-                    'line_total' => $line['unit_price'] * $line['quantity'],
+                    'unit_price' => $amounts[$index]['unit_price'],
+                    'line_total' => $amounts[$index]['line_total'],
                     'created_at' => $now,
                     'updated_at' => $now,
                 ];

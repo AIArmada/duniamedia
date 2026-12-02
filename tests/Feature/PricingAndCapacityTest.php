@@ -84,6 +84,45 @@ class PricingAndCapacityTest extends TestCase
         $this->assertTrue(app(CataloguePricing::class)->isCheckoutable($product->fresh()));
     }
 
+    public function test_quote_request_rejects_invalid_amounts_and_preserves_minor_unit_totals(): void
+    {
+        $seller = Party::factory()->create();
+        $product = $this->createMediaOffer();
+        $line = [
+            'product_id' => $product->id,
+            'name' => 'Media',
+            'unit_code' => 'spot',
+            'unit_price' => 0.29,
+            'quantity' => 3,
+            'rate_entry_id' => null,
+        ];
+        $request = app(RequestQuote::class);
+
+        foreach ([
+            ['unit_price' => -0.01],
+            ['quantity' => 0],
+            ['quantity' => 2147483648],
+            ['unit_price' => INF],
+            ['unit_price' => 10000000000000.0, 'quantity' => 1000],
+        ] as $invalid) {
+            try {
+                $request->handle(['name' => 'Invalid Buyer'], $seller->id, 'Invalid quote', null, [$invalid + $line]);
+                $this->fail('Invalid amounts must not create a quote.');
+            } catch (\InvalidArgumentException $exception) {
+                $this->assertStringContainsString('supported', $exception->getMessage());
+            }
+        }
+
+        $this->assertDatabaseCount('quotes', 0);
+        $this->assertDatabaseCount('enquiries', 0);
+
+        $reference = $request->handle(['name' => 'Precise Buyer'], $seller->id, 'Precise quote', null, [$line, ['unit_price' => 0.07, 'quantity' => 2] + $line]);
+        $quote = Quote::query()->where('quote_number', $reference)->firstOrFail();
+
+        $this->assertSame('1.01', $quote->subtotal_amount);
+        $this->assertEqualsCanonicalizing(['0.87', '0.14'], $quote->lines->pluck('line_total')->all());
+    }
+
     public function test_quote_request_batches_media_and_addon_lines(): void
     {
         $seller = Party::factory()->create();

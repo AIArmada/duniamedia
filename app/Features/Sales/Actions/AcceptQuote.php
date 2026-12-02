@@ -58,7 +58,7 @@ final readonly class AcceptQuote
             foreach ($quote->lines as $line) {
                 $quantity = (int) $line->quantity;
 
-                if ($quantity < 1 || $line->quantity !== $quantity.'.000') {
+                if ($quantity < 1 || (string) $line->quantity !== $quantity.'.000') {
                     throw new RuntimeException('Quote quantities must be positive whole numbers.');
                 }
 
@@ -66,7 +66,7 @@ final readonly class AcceptQuote
                     throw new RuntimeException('Quote quantity exceeds the supported integer range.');
                 }
 
-                $unitPrice = CartMoney::minorFromDecimal($line->unit_price, 'MYR');
+                $unitPrice = CartMoney::minorFromDecimal((string) $line->unit_price, 'MYR');
 
                 if ($unitPrice < 0) {
                     throw new RuntimeException('Quote line prices cannot be negative.');
