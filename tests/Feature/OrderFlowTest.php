@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use AIArmada\Inventory\Contracts\ScopedCapacityReservationServiceInterface;
 use AIArmada\Inventory\Data\ScopedCapacityLine;
 use AIArmada\Orders\Contracts\OrderFulfillment;
+use AIArmada\Orders\Features\Payments\Actions\RegisterOrderPayment;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Pricing\Models\Price;
 use AIArmada\Pricing\Models\PriceList;
@@ -263,7 +264,7 @@ class OrderFlowTest extends TestCase
         $this->assertSame(62000, $order->fresh()->getTotalPaid());
         $this->assertSame(1, $order->payments()->count());
 
-        $payments->execute($order->fresh(), 100000, 'manual', 'TEST-PAYMENT');
+        app(RegisterOrderPayment::class)->execute($order->fresh(), 'TEST-PAYMENT', 'manual', 100000);
         $payments->execute($order->fresh(), 100000, 'manual', 'TEST-PAYMENT');
 
         $this->assertSame(2, $order->payments()->count());
@@ -499,7 +500,7 @@ class OrderFlowTest extends TestCase
         $this->travel(61)->seconds();
 
         try {
-            app(RecordOrderPayment::class)->execute($order, $order->grand_total, 'manual', 'EXPIRED-HOLD');
+            app(RegisterOrderPayment::class)->execute($order, 'EXPIRED-HOLD', 'manual', $order->grand_total);
             $this->fail('An expired hold must not be silently ignored.');
         } catch (\RuntimeException $exception) {
             $this->assertSame('Order capacity is no longer available for commitment.', $exception->getMessage());
