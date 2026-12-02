@@ -110,11 +110,26 @@ class MediaCatalogueTest extends TestCase
         $this->assertCount(1, $channelQueries);
         $this->assertEqualsCanonicalizing(['general.webp', 'public.webp'], array_column($catalogue->assets($product->id), 'path'));
 
-        $this->get(route('media.channel.show', $public->slug))
-            ->assertOk()
-            ->assertViewHas('visualAssets', fn (array $assets): bool => count($assets) === 2
-                && in_array('general.webp', array_column($assets, 'path'), true)
-                && in_array('public.webp', array_column($assets, 'path'), true));
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        try {
+            $this->get(route('media.channel.show', $public->slug))
+                ->assertOk()
+                ->assertViewHas('visualAssets', fn (array $assets): bool => count($assets) === 2
+                    && in_array('general.webp', array_column($assets, 'path'), true)
+                    && in_array('public.webp', array_column($assets, 'path'), true));
+
+            $propertyQueries = array_filter(DB::getQueryLog(), fn (array $query): bool => preg_match('/^select\\s+\\*\\s+from\\s+["`]?media_properties["`]?\\s+where\\s/i', $query['query']) === 1
+                && (in_array($public->slug, $query['bindings'], true) || in_array($public->id, $query['bindings'], true)));
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+
+        $this->assertCount(1, $propertyQueries);
+        $this->get(route('media.channel.show', $private->slug))->assertNotFound();
+        $this->assertSame([], RateCardPresenter::forChannel($private));
 
         foreach (['general' => null, 'public' => $public->id, 'private' => $private->id] as $key => $propertyId) {
             $section = RateCardSection::query()->create(['product_id' => $product->id, 'key' => $key, 'title' => $key]);
@@ -158,7 +173,7 @@ class MediaCatalogueTest extends TestCase
         DB::enableQueryLog();
 
         try {
-            $sections = RateCardPresenter::forChannel($channel->id);
+            $sections = RateCardPresenter::forChannel($channel);
             $entryQueries = array_values(array_filter(DB::getQueryLog(), fn (array $query): bool => str_contains($query['query'], 'rate_card_entries')));
         } finally {
             DB::disableQueryLog();

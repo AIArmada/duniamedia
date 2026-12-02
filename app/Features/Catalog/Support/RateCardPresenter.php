@@ -31,16 +31,14 @@ final class RateCardPresenter
     /**
      * @return list<array<string, mixed>>
      */
-    public static function forChannel(string $mediaPropertyId): array
+    public static function forChannel(MediaProperty $property): array
     {
-        $property = MediaProperty::query()->where('is_public', true)->find($mediaPropertyId);
-
-        if ($property === null) {
+        if (! $property->is_public) {
             return [];
         }
 
         $sections = RateCardSection::query()
-            ->whereHas('channels', fn ($query) => $query->where('media_properties.id', $mediaPropertyId)->where('media_properties.is_public', true))
+            ->whereHas('channels', fn ($query) => $query->where('media_properties.id', $property->id)->where('media_properties.is_public', true))
             ->whereHas('product', fn ($query) => $query->where('status', 'active'))
             ->with(['channels' => fn ($query) => $query->where('media_properties.is_public', true), 'entries', 'product.mediaProfile'])
             ->orderBy('sort_order')

@@ -245,14 +245,8 @@ class MediaDirectory
             ->first();
     }
 
-    public static function channelData(string $slug): ?array
+    public static function channelData(MediaProperty $property): array
     {
-        $property = self::propertyBySlug($slug);
-
-        if ($property === null) {
-            return null;
-        }
-
         $owner = $property->owner_party_id === null
             ? null
             : (app(ResolvesParties::class)->summariesByIds($property->owner_party_id)[$property->owner_party_id] ?? null);
@@ -261,7 +255,7 @@ class MediaDirectory
         $ownerName = $owner === null ? 'Media owner' : $owner->displayName;
         $catalogueOwner = self::owner($ownerSlug);
         $catalogueChannel = collect($catalogueOwner['channels'] ?? [])->first(
-            fn (array $channel): bool => self::mediaKey($ownerSlug, $channel['slug']) === $slug,
+            fn (array $channel): bool => self::mediaKey($ownerSlug, $channel['slug']) === $property->slug,
         );
 
         return [

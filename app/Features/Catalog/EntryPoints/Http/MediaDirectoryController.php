@@ -116,19 +116,14 @@ class MediaDirectoryController extends Controller
 
     public function showChannel(string $channel)
     {
-        $channelData = MediaDirectory::channelData($channel);
-
-        if ($channelData === null) {
-            abort(404);
-        }
-
         $property = MediaDirectory::propertyBySlug($channel);
 
         if ($property === null) {
             abort(404);
         }
 
-        $sections = RateCardPresenter::forChannel($property->id);
+        $channelData = MediaDirectory::channelData($property);
+        $sections = RateCardPresenter::forChannel($property);
         $rateCards = MediaDirectory::rateCardsForProperty($property);
         $visualAssets = $this->visualAssets($rateCards);
         $siblings = MediaDirectory::siblingChannels($property);
@@ -176,7 +171,7 @@ class MediaDirectoryController extends Controller
         $property = MediaDirectory::property($owner, $channel);
         $channelData['medium'] = $property?->medium;
         $channelData['logo'] = $property?->displayLogo() ?: ($channelData['logo'] ?? null);
-        $sections = $property === null ? [] : RateCardPresenter::forChannel($property->id);
+        $sections = $property === null ? [] : RateCardPresenter::forChannel($property);
         $rateCards = MediaDirectory::rateCards($owner, $channel);
         $visualAssets = $this->visualAssets($rateCards);
         $nestedView = 'pages.channels.'.$owner.'.'.$channel;
