@@ -80,26 +80,6 @@ class MediaExplorer extends Component
         return app(ResolvesParties::class)->searchIds($like);
     }
 
-    /**
-     * Products whose media profile belongs to a party matching the search.
-     *
-     * @return list<string>
-     */
-    private function productIdsForOwnerSearch(string $like): array
-    {
-        $partyIds = app(ResolvesParties::class)->searchIds($like);
-
-        if ($partyIds === []) {
-            return [];
-        }
-
-        return MediaProfile::query()
-            ->whereIn('media_owner_party_id', $partyIds)
-            ->whereNotNull('product_id')
-            ->pluck('product_id')
-            ->all();
-    }
-
     private function ownerIdForSlug(): ?string
     {
         return app(ResolvesParties::class)->idForSlug($this->owner);
@@ -111,7 +91,7 @@ class MediaExplorer extends Component
             ->where('status', 'active')
             ->where('slug', 'not like', 'demo-creator-%')
             ->whereHas('mediaProfile')
-            ->with(['mediaProfile.placement.formats'])
+            ->with(['mediaProfile.placement.formats', 'media'])
             ->when($this->search !== '', fn ($query) => $query->where(function ($sub) {
                 $search = '%'.$this->search.'%';
 
@@ -121,8 +101,8 @@ class MediaExplorer extends Component
                     ->orWhereHas('mediaProfile', fn ($profile) => $profile
                         ->where('channel_label', 'like', $search)
                         ->orWhere('audience_label', 'like', $search)
-                        ->orWhere('location_label', 'like', $search))
-                    ->orWhereIn('id', $this->productIdsForOwnerSearch($search))
+                        ->orWhere('location_label', 'like', $search)
+                        ->orWhereIn('media_owner_party_id', $this->ownerIdsMatching($search)))
                     ->orWhereHas('mediaProfile.placement.formats', fn ($format) => $format->where('name', 'like', $search));
             }))
             ->when($this->platform === 'traditional', fn ($query) => $query->whereHas('mediaProfile', fn ($profile) => $profile->whereIn('medium', self::TRADITIONAL_MEDIA)))

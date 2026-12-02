@@ -25,7 +25,6 @@ final readonly class SearchCampaigns implements ListsCampaigns
 
         return Campaign::query()
             ->published()
-            ->with('service')
             ->where(function ($sub) use ($like, $clientIds): void {
                 $sub->where('name', 'like', $like)
                     ->orWhere('summary', 'like', $like)

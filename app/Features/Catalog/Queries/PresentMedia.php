@@ -59,7 +59,7 @@ final readonly class PresentMedia implements PresentsMedia
         foreach ($ids as $id) {
             $product = $products->get($id);
 
-            if ($product instanceof Product) {
+            if ($product !== null) {
                 $ordered[] = $product;
             }
         }
@@ -160,6 +160,7 @@ final readonly class PresentMedia implements PresentsMedia
 
         foreach ($products as $product) {
             $profile = $product->getRelation('mediaProfile');
+
             if ($profile instanceof MediaProfile && $profile->media_owner_party_id !== null) {
                 $ownerIds[$profile->media_owner_party_id] = $profile->media_owner_party_id;
             }

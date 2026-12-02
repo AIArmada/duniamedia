@@ -47,7 +47,7 @@ class MediaOffer
     private function seller(): ?PartySummary
     {
         if (! $this->sellerResolved) {
-            $ownerId = $this->product->mediaProfile?->media_owner_party_id;
+            $ownerId = $this->product->getRelationValue('mediaProfile')?->media_owner_party_id;
             $this->seller = $ownerId === null ? null : (app(ResolvesParties::class)->summariesByIds($ownerId)[$ownerId] ?? null);
             $this->sellerResolved = true;
         }

@@ -6,15 +6,19 @@ use AIArmada\Pricing\Models\PriceList;
 use AIArmada\Products\Enums\ProductStatus;
 use AIArmada\Products\Enums\ProductVisibility;
 use AIArmada\Products\Models\Product;
+use App\Features\Catalog\Api\PresentsMedia;
 use App\Features\Catalog\Models\MediaProfile;
 use App\Features\Creators\Models\CreatorProfile;
 use App\Features\Identity\Models\Party;
 use Database\Seeders\MediaCatalogueSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\Concerns\CreatesMediaOffers;
 use Tests\TestCase;
 
 class MediaCatalogueTest extends TestCase
 {
+    use CreatesMediaOffers;
     use RefreshDatabase;
 
     public function test_catalogue_is_seeded_as_products_with_media_profiles(): void
@@ -52,5 +56,29 @@ class MediaCatalogueTest extends TestCase
         $this->assertSame(0, $product->price);
         $this->assertSame('30s spot', $product->mediaProfile->unit_code);
         $this->assertSame('100.00', $product->mediaProfile->price_from);
+    }
+
+    public function test_catalogue_batches_seller_lookups_and_preserves_requested_order(): void
+    {
+        $firstSeller = Party::factory()->create(['display_name' => 'First seller']);
+        $secondSeller = Party::factory()->create(['display_name' => 'Second seller']);
+        $first = $this->createMediaOffer([], ['media_owner_party_id' => $firstSeller->id]);
+        $second = $this->createMediaOffer([], ['media_owner_party_id' => $secondSeller->id]);
+        $third = $this->createMediaOffer([], ['media_owner_party_id' => $firstSeller->id]);
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        try {
+            $offers = app(PresentsMedia::class)->views([$second->id, $first->id, $third->id, $second->id]);
+            $partyQueries = array_filter(DB::getQueryLog(), fn (array $query): bool => preg_match('/\\bfrom\\s+["`]?parties\\b/i', $query['query']) === 1);
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+
+        $this->assertSame([$second->id, $first->id, $third->id, $second->id], array_column($offers, 'id'));
+        $this->assertSame(['Second seller', 'First seller', 'First seller', 'Second seller'], array_column($offers, 'sellerName'));
+        $this->assertCount(1, $partyQueries);
     }
 }
