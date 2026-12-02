@@ -95,7 +95,19 @@ class MediaCatalogueTest extends TestCase
         }
 
         $catalogue = app(PresentsMedia::class);
-        $this->assertSame(['public-channel'], array_column($catalogue->channels($product->id), 'slug'));
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        try {
+            $channels = $catalogue->channels($product->id);
+            $channelQueries = DB::getQueryLog();
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+
+        $this->assertSame(['public-channel'], array_column($channels, 'slug'));
+        $this->assertCount(1, $channelQueries);
         $this->assertEqualsCanonicalizing(['general.webp', 'public.webp'], array_column($catalogue->assets($product->id), 'path'));
 
         $this->get(route('media.channel.show', $public->slug))
@@ -158,6 +170,25 @@ class MediaCatalogueTest extends TestCase
         $this->assertCount(1, $entryQueries);
         $this->assertContains($radio->id, $entryQueries[0]['bindings']);
         $this->assertNotContains($digital->id, $entryQueries[0]['bindings']);
+    }
+
+    public function test_invalid_deck_metadata_ids_do_not_query_the_database(): void
+    {
+        $catalogue = app(PresentsMedia::class);
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        try {
+            $this->assertSame([], $catalogue->channels('invalid'));
+            $this->assertSame([], $catalogue->assets('invalid'));
+            $this->assertSame([], $catalogue->rateSections('invalid'));
+            $this->assertSame([], $catalogue->contentBlocks('invalid'));
+            $this->assertSame([], DB::getQueryLog());
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
     }
 
     public function test_media_profile_deck_relations_use_the_product_id(): void

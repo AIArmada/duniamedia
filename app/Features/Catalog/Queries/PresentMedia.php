@@ -8,6 +8,7 @@ use AIArmada\Products\Models\Product;
 use App\Features\Catalog\Api\MediaOfferView;
 use App\Features\Catalog\Api\PresentsMedia;
 use App\Features\Catalog\Models\MediaProfile;
+use App\Features\Catalog\Models\MediaProperty;
 use App\Features\Catalog\Models\RateCardAsset;
 use App\Features\Catalog\Support\MediaOffer;
 use App\Features\Catalog\Support\RateCardPresenter;
@@ -209,19 +210,22 @@ final readonly class PresentMedia implements PresentsMedia
 
     public function rateSections(string $productId): array
     {
+        if (! Str::isUuid($productId)) {
+            return [];
+        }
+
         return RateCardPresenter::forProduct($productId);
     }
 
     public function channels(string $productId): array
     {
-        $profile = MediaProfile::query()->where('product_id', $productId)->first();
-
-        if ($profile === null) {
+        if (! Str::isUuid($productId)) {
             return [];
         }
 
-        return $profile->channels()
-            ->where('media_properties.is_public', true)
+        return MediaProperty::query()
+            ->where('is_public', true)
+            ->whereHas('decks', fn (Builder $query) => $query->where('media_profiles.product_id', $productId))
             ->orderBy('sort_order')
             ->orderBy('media_properties.id')
             ->get()
@@ -236,6 +240,10 @@ final readonly class PresentMedia implements PresentsMedia
 
     public function assets(string $productId): array
     {
+        if (! Str::isUuid($productId)) {
+            return [];
+        }
+
         return RateCardAsset::query()
             ->where('product_id', $productId)
             ->publiclyVisible()
@@ -257,6 +265,10 @@ final readonly class PresentMedia implements PresentsMedia
 
     public function contentBlocks(string $productId): array
     {
+        if (! Str::isUuid($productId)) {
+            return [];
+        }
+
         $profile = MediaProfile::query()->where('product_id', $productId)->first();
 
         if ($profile === null) {
