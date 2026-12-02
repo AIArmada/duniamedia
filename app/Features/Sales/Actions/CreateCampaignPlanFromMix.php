@@ -32,6 +32,10 @@ final readonly class CreateCampaignPlanFromMix implements CreatesCampaignPlans
         }
 
         $views = collect($this->media->views(array_keys($selection)))->keyBy('id');
+        if ($views->isEmpty()) {
+            throw new InvalidArgumentException('A campaign plan requires at least one active catalogue offering.');
+        }
+
         $products = Product::query()->whereKey($views->keys()->all())->get()->keyBy('id');
         $selection = array_intersect_key($selection, $views->all(), $products->all());
 

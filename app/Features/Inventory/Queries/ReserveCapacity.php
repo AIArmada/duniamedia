@@ -9,6 +9,7 @@ use AIArmada\Inventory\Data\ScopedCapacityLine;
 use App\Features\Inventory\Actions\EnsureCapacityPool;
 use App\Features\Inventory\Api\ReservesCapacity;
 use App\Features\Inventory\Models\InventoryWindow;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 final readonly class ReserveCapacity implements ReservesCapacity
@@ -23,7 +24,7 @@ final readonly class ReserveCapacity implements ReservesCapacity
      */
     public function poolForWindow(string $inventoryWindowId): array
     {
-        $window = InventoryWindow::query()->find($inventoryWindowId);
+        $window = Str::isUuid($inventoryWindowId) ? InventoryWindow::query()->find($inventoryWindowId) : null;
 
         if ($window === null) {
             throw new RuntimeException("Inventory window {$inventoryWindowId} was not found.");

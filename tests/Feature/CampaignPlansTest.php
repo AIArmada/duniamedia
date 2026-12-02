@@ -12,6 +12,7 @@ use App\Features\Sales\EntryPoints\Livewire\QuoteBuilder;
 use App\Features\Sales\Models\Enquiry;
 use App\Features\Sales\Support\CampaignPlans as PlanService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\Concerns\CreatesMediaOffers;
 use Tests\TestCase;
@@ -127,6 +128,25 @@ class CampaignPlansTest extends TestCase
             $this->fail('An unavailable selection must not create a campaign plan.');
         } catch (\InvalidArgumentException $exception) {
             $this->assertSame('A campaign plan requires at least one active catalogue offering.', $exception->getMessage());
+        }
+
+        $this->assertDatabaseCount('carts', 0);
+    }
+
+    public function test_mix_conversion_skips_database_for_malformed_selection(): void
+    {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        try {
+            app(CreatesCampaignPlans::class)->createFromOfferings('Invalid mix', [['product_id' => 'invalid']]);
+            $this->fail('Malformed selection must be rejected.');
+        } catch (\InvalidArgumentException $exception) {
+            $this->assertSame('A campaign plan requires at least one active catalogue offering.', $exception->getMessage());
+            $this->assertSame([], DB::getQueryLog());
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
         }
 
         $this->assertDatabaseCount('carts', 0);

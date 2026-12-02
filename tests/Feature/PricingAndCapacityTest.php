@@ -17,6 +17,7 @@ use App\Features\Catalog\Support\CataloguePricing;
 use App\Features\Identity\Models\Party;
 use App\Features\Inventory\Actions\EnsureCapacityPool;
 use App\Features\Inventory\Api\ListsInventoryWindows;
+use App\Features\Inventory\Api\ReservesCapacity;
 use App\Features\Inventory\Models\InventoryPool;
 use App\Features\Inventory\Models\InventoryWindow;
 use App\Features\Sales\EntryPoints\Livewire\QuoteBuilder;
@@ -205,6 +206,23 @@ class PricingAndCapacityTest extends TestCase
         $service->release('resize-capacity-test');
         $this->assertSame(1, $capacity->handle($window)['capacity']);
         $this->assertSame(1, $service->available($keys['resource_key'], $keys['scope_key']));
+    }
+
+    public function test_capacity_lookup_rejects_malformed_window_ids_without_queries(): void
+    {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        try {
+            app(ReservesCapacity::class)->poolForWindow('invalid');
+            $this->fail('Malformed window identifier must be rejected.');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('Inventory window invalid was not found.', $exception->getMessage());
+            $this->assertSame([], DB::getQueryLog());
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
     }
 
     public function test_capacity_provisioning_rejects_orphaned_windows(): void
