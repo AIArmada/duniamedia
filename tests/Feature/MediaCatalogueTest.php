@@ -13,6 +13,7 @@ use App\Features\Catalog\Models\RateCardAsset;
 use App\Features\Catalog\Models\RateCardNote;
 use App\Features\Catalog\Models\RateCardSection;
 use App\Features\Catalog\Models\MediaProperty;
+use App\Features\Catalog\Persistence\WriteRateCardBlocks;
 use App\Features\Catalog\Support\MediaDirectory;
 use App\Features\Catalog\Support\RateCardPresenter;
 use App\Features\Identity\Api\ResolvesParties;
@@ -185,6 +186,39 @@ class MediaCatalogueTest extends TestCase
         $this->assertCount(1, $entryQueries);
         $this->assertContains($radio->id, $entryQueries[0]['bindings']);
         $this->assertNotContains($digital->id, $entryQueries[0]['bindings']);
+    }
+
+    public function test_deck_editorial_blocks_use_the_canonical_product_owner(): void
+    {
+        $product = $this->createMediaOffer();
+        $other = $this->createMediaOffer();
+        $writer = app(WriteRateCardBlocks::class);
+        $writer->replaceFor($product, [
+            ['type' => 'text', 'payload' => ['text' => 'Second'], 'sort_order' => 2],
+            ['type' => 'text', 'payload' => ['text' => 'First'], 'sort_order' => 1],
+        ]);
+        $writer->replaceFor($other, [['type' => 'text', 'payload' => ['text' => 'Unrelated']]]);
+
+        $catalogue = app(PresentsMedia::class);
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        try {
+            $blocks = $catalogue->contentBlocks($product->id);
+            $queries = DB::getQueryLog();
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+
+        $this->assertSame([
+            ['type' => 'text', 'payload' => ['text' => 'First']],
+            ['type' => 'text', 'payload' => ['text' => 'Second']],
+        ], $blocks);
+        $this->assertCount(1, $queries);
+
+        $product->update(['status' => 'draft']);
+        $this->assertSame([], $catalogue->contentBlocks($product->id));
     }
 
     public function test_invalid_deck_metadata_ids_do_not_query_the_database(): void

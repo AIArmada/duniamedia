@@ -10,6 +10,7 @@ use App\Features\Catalog\Api\PresentsMedia;
 use App\Features\Catalog\Models\MediaProfile;
 use App\Features\Catalog\Models\MediaProperty;
 use App\Features\Catalog\Models\RateCardAsset;
+use App\Features\Catalog\Models\RateCardBlock;
 use App\Features\Catalog\Support\MediaOffer;
 use App\Features\Catalog\Support\RateCardPresenter;
 use App\Features\Identity\Api\ResolvesParties;
@@ -269,13 +270,12 @@ final readonly class PresentMedia implements PresentsMedia
             return [];
         }
 
-        $profile = MediaProfile::query()->where('product_id', $productId)->first();
-
-        if ($profile === null) {
-            return [];
-        }
-
-        return $profile->contentBlocks()
+        return RateCardBlock::query()
+            ->where('blockable_type', Product::class)
+            ->where('blockable_id', $productId)
+            ->whereIn('blockable_id', $this->baseQuery()->select('id'))
+            ->orderBy('sort_order')
+            ->orderBy('id')
             ->get()
             ->map(fn ($block): array => [
                 'type' => $block->type,
