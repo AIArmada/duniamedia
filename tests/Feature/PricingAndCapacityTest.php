@@ -441,8 +441,11 @@ class PricingAndCapacityTest extends TestCase
         $service->release('capacity-test-hold');
         $this->assertSame(2, $service->available($line->resourceKey, $line->scopeKey));
 
-        $order = new Order(['order_number' => 'CAPACITY-CANCEL']);
+        $order = Order::factory()->canceled()->create(['order_number' => 'CAPACITY-CANCEL']);
         $service->reserve('order:CAPACITY-CANCEL', [$line], 600);
+        $this->assertSame(1, $service->available($line->resourceKey, $line->scopeKey));
+
+        event(new OrderCanceled(new Order(['order_number' => 'CAPACITY-CANCEL']), 'invalid cancellation'));
         $this->assertSame(1, $service->available($line->resourceKey, $line->scopeKey));
 
         event(new OrderCanceled($order, 'test cancellation'));
