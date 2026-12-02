@@ -29,13 +29,7 @@ final readonly class ReserveCapacity implements ReservesCapacity
             throw new RuntimeException("Inventory window {$inventoryWindowId} was not found.");
         }
 
-        $pool = $this->capacity->handle($window);
-
-        return [
-            'resource_key' => $pool->resource_key,
-            'scope_key' => $pool->scope_key,
-            'capacity' => (int) $pool->capacity,
-        ];
+        return $this->capacity->handle($window);
     }
 
     /**

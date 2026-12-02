@@ -142,6 +142,65 @@ class PricingAndCapacityTest extends TestCase
         }
     }
 
+    public function test_capacity_provisioning_respects_zero_and_updates_without_discarding_holds(): void
+    {
+        $pool = InventoryPool::query()->create([
+            'placement_id' => (string) \Illuminate\Support\Str::uuid(),
+            'unit_code' => 'spot',
+            'capacity_model' => 'quantity',
+        ]);
+        $window = InventoryWindow::query()->create([
+            'pool_id' => $pool->id,
+            'starts_at' => now(),
+            'ends_at' => now()->addMonth(),
+            'capacity' => 0,
+        ]);
+
+        $capacity = app(EnsureCapacityPool::class);
+        $service = app(ScopedCapacityReservationServiceInterface::class);
+        $keys = $capacity->handle($window);
+        $this->assertSame(0, $keys['capacity']);
+        $this->assertSame(0, $service->available($keys['resource_key'], $keys['scope_key']));
+
+        $window->update(['capacity' => 3]);
+        $this->assertSame(3, $capacity->handle($window)['capacity']);
+        $service->reserve('resize-capacity-test', [new ScopedCapacityLine($keys['resource_key'], $keys['scope_key'], 2)], 600);
+        $this->assertSame(1, $service->available($keys['resource_key'], $keys['scope_key']));
+
+        $window->update(['capacity' => 4]);
+        $capacity->handle($window);
+        $this->assertSame(2, $service->available($keys['resource_key'], $keys['scope_key']));
+
+        $window->update(['capacity' => 1]);
+
+        try {
+            $capacity->handle($window);
+            $this->fail('Capacity cannot be reduced below existing holds.');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('Capacity cannot be reduced below reserved and committed demand.', $exception->getMessage());
+        }
+
+        $this->assertSame(2, $service->available($keys['resource_key'], $keys['scope_key']));
+        $service->release('resize-capacity-test');
+        $this->assertSame(1, $capacity->handle($window)['capacity']);
+        $this->assertSame(1, $service->available($keys['resource_key'], $keys['scope_key']));
+    }
+
+    public function test_capacity_provisioning_rejects_orphaned_windows(): void
+    {
+        $window = InventoryWindow::query()->create([
+            'pool_id' => (string) \Illuminate\Support\Str::uuid(),
+            'starts_at' => now(),
+            'ends_at' => now()->addMonth(),
+            'capacity' => 1,
+        ]);
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('The inventory window has no associated placement.');
+
+        app(EnsureCapacityPool::class)->handle($window);
+    }
+
     public function test_inventory_window_maps_to_a_reservable_capacity_pool(): void
     {
         $property = MediaProperty::query()->create([
