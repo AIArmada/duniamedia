@@ -9,6 +9,7 @@ use App\Features\Creators\Api\ListsCreators;
 use App\Features\Creators\Models\CreatorProfile;
 use App\Features\Identity\Api\ResolvesParties;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Str;
 
 final readonly class SearchCreators implements ListsCreators
 {
@@ -98,5 +99,36 @@ final readonly class SearchCreators implements ListsCreators
             isFeatured: (bool) $profile->is_featured,
             imageUrl: $profile->displayImage(),
         ))->all();
+    }
+
+    /** @return array<string, string> */
+    public function searchOptions(string $search): array
+    {
+        $like = '%'.trim($search).'%';
+        $partyIds = $this->parties->searchIds($like);
+
+        $profiles = CreatorProfile::query()
+            ->publiclyListed()
+            ->where(fn ($query) => $query->whereLike('slug', $like)->orWhereIn('creator_party_id', $partyIds))
+            ->orderBy('slug')
+            ->orderBy('id')
+            ->limit(50)
+            ->get(['id', 'creator_party_id', 'slug']);
+        $names = $this->names($profiles);
+
+        return $profiles->mapWithKeys(fn (CreatorProfile $profile): array => [
+            $profile->id => $names[$profile->creator_party_id] ?? $profile->slug,
+        ])->all();
+    }
+
+    public function optionLabel(string $id): ?string
+    {
+        if (! Str::isUuid($id)) {
+            return null;
+        }
+
+        $profile = CreatorProfile::query()->publiclyListed()->find($id, ['id', 'creator_party_id', 'slug']);
+
+        return $profile?->displayName();
     }
 }

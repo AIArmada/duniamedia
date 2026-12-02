@@ -42,7 +42,9 @@ class QuoteResource extends Resource
     {
         return $schema->components([
             Select::make('enquiry_id')->relationship('enquiry', 'subject')->searchable()->preload(),
-            Select::make('campaign_id')->label('Campaign')->options(fn (): array => app(ListsCampaigns::class)->options())->searchable(),
+            Select::make('campaign_id')->label('Campaign')->searchable()
+                ->getSearchResultsUsing(fn (string $search): array => app(ListsCampaigns::class)->searchOptions($search))
+                ->getOptionLabelUsing(fn (mixed $value): ?string => is_string($value) ? app(ListsCampaigns::class)->optionLabel($value) : null),
             Select::make('seller_party_id')->searchable()->getSearchResultsUsing(fn (string $search): array => app(ListsParties::class)->searchOptions($search))->getOptionLabelUsing(fn (mixed $value): ?string => is_string($value) ? app(ListsParties::class)->optionLabel($value) : null)->required(),
             Select::make('buyer_party_id')->searchable()->getSearchResultsUsing(fn (string $search): array => app(ListsParties::class)->searchOptions($search))->getOptionLabelUsing(fn (mixed $value): ?string => is_string($value) ? app(ListsParties::class)->optionLabel($value) : null)->required(),
             TextInput::make('quote_number')->required()->maxLength(255),

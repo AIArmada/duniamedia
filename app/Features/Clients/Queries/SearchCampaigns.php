@@ -7,6 +7,7 @@ namespace App\Features\Clients\Queries;
 use App\Features\Clients\Api\ListsCampaigns;
 use App\Features\Clients\Models\Campaign;
 use App\Features\Identity\Api\ResolvesParties;
+use Illuminate\Support\Str;
 
 final readonly class SearchCampaigns implements ListsCampaigns
 {
@@ -88,5 +89,22 @@ final readonly class SearchCampaigns implements ListsCampaigns
     public function options(): array
     {
         return Campaign::query()->orderBy('name')->pluck('name', 'id')->all();
+    }
+
+    /** @return array<string, string> */
+    public function searchOptions(string $search): array
+    {
+        return Campaign::query()
+            ->whereLike('name', '%'.trim($search).'%')
+            ->orderBy('name')
+            ->orderBy('id')
+            ->limit(50)
+            ->pluck('name', 'id')
+            ->all();
+    }
+
+    public function optionLabel(string $id): ?string
+    {
+        return Str::isUuid($id) ? Campaign::query()->whereKey($id)->value('name') : null;
     }
 }

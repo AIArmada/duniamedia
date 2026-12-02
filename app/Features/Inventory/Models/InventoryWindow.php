@@ -9,4 +9,13 @@ use App\Shared\Models\BaseModel;
 class InventoryWindow extends BaseModel
 {
     protected $table = 'inventory_windows';
+
+    protected function casts(): array
+    {
+        return [
+            'starts_at' => 'datetime',
+            'ends_at' => 'datetime',
+            'closed_at' => 'datetime',
+        ];
+    }
 }
