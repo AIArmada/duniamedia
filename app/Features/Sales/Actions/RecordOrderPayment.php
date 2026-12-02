@@ -18,17 +18,19 @@ final readonly class RecordOrderPayment
 
     public function execute(Order $order, int $amount, ?string $gateway = null, ?string $transactionId = null): Order
     {
-        $order = $this->payments->execute(
-            order: $order,
-            transactionId: $transactionId ?: 'MANUAL-'.Str::uuid(),
-            gateway: $gateway ?: 'manual',
-            amount: $amount,
-        );
+        return $order->getConnection()->transaction(function () use ($order, $amount, $gateway, $transactionId): Order {
+            $paidOrder = $this->payments->execute(
+                order: $order,
+                transactionId: $transactionId ?: 'MANUAL-'.Str::uuid(),
+                gateway: $gateway ?: 'manual',
+                amount: $amount,
+            );
 
-        if ($order->getTotalPaid() >= $order->grand_total) {
-            $this->capacity->commitIfHeld('order:'.$order->order_number, (string) $order->id);
-        }
+            if ($paidOrder->isFullyPaid()) {
+                $this->capacity->commitIfHeld('order:'.$paidOrder->order_number, (string) $paidOrder->id);
+            }
 
-        return $order;
+            return $paidOrder;
+        });
     }
 }

@@ -12,6 +12,7 @@ use App\Features\Catalog\Models\Placement;
 use App\Features\Identity\Models\Party;
 use App\Features\Identity\Models\PartyRole;
 use App\Features\Inventory\Actions\EnsureCapacityPool;
+use App\Features\Inventory\Api\ReservesCapacity;
 use App\Features\Inventory\Models\InventoryPool;
 use App\Features\Inventory\Models\InventoryWindow;
 use App\Features\Sales\Actions\AcceptQuote;
@@ -168,9 +169,37 @@ class OrderFlowTest extends TestCase
         $this->assertSame($order->id, $same->id);
         $this->assertSame(1, Order::query()->count());
 
-        app(RecordOrderPayment::class)->execute($order, 162000, 'manual', 'TEST-PAYMENT');
+        $payments = app(RecordOrderPayment::class);
+        $payments->execute($order, 62000, 'manual', 'PARTIAL-PAYMENT');
+        $this->assertSame(62000, $order->fresh()->getTotalPaid());
+        $this->assertSame('held', app(ScopedCapacityReservationServiceInterface::class)
+            ->find('order:'.$order->order_number)->state);
 
+        $capacityService = app(ReservesCapacity::class);
+        $failingCapacity = \Mockery::mock(ReservesCapacity::class);
+        $failingCapacity->shouldReceive('commitIfHeld')
+            ->once()
+            ->with('order:'.$order->order_number, (string) $order->id)
+            ->andThrow(new \RuntimeException('Capacity commit failed.'));
+        $this->app->instance(ReservesCapacity::class, $failingCapacity);
+
+        try {
+            app(RecordOrderPayment::class)->execute($order, 100000, 'manual', 'TEST-PAYMENT');
+            $this->fail('A failed capacity commit must roll back the settling payment.');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('Capacity commit failed.', $exception->getMessage());
+        } finally {
+            $this->app->instance(ReservesCapacity::class, $capacityService);
+        }
+
+        $this->assertSame(62000, $order->fresh()->getTotalPaid());
         $this->assertSame(1, $order->payments()->count());
+
+        $payments->execute($order->fresh(), 100000, 'manual', 'TEST-PAYMENT');
+        $payments->execute($order->fresh(), 100000, 'manual', 'TEST-PAYMENT');
+
+        $this->assertSame(2, $order->payments()->count());
+        $this->assertSame(162000, $order->fresh()->getTotalPaid());
         $this->assertSame('committed', app(ScopedCapacityReservationServiceInterface::class)
             ->find('order:'.$order->order_number)->state);
     }
