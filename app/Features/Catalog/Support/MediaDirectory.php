@@ -313,7 +313,7 @@ class MediaDirectory
         foreach ($property->decks()->whereHas('product', fn ($query) => $query->where('status', 'active'))->with(['product.media', 'placement'])->get() as $profile) {
             $product = $profile->getRelation('product');
 
-            if ($product instanceof Product) {
+            if ($product instanceof Product && $product->status->value === 'active') {
                 $product->setRelation('mediaProfile', $profile);
                 $products->put($product->id, $product);
             }
