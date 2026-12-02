@@ -17,18 +17,15 @@ final readonly class WriteRateCardSections
     public function replaceForProduct(Product $product, array $rows): array
     {
         return DB::transaction(function () use ($product, $rows): array {
-            $existing = RateCardSection::query()
-                ->where('product_id', $product->id)
-                ->pluck('id')
-                ->all();
-
-            if ($existing !== []) {
-                DB::table('rate_card_section_media_property')->whereIn('section_id', $existing)->delete();
-            }
+            DB::table('rate_card_section_media_property')
+                ->whereIn('section_id', RateCardSection::query()->where('product_id', $product->id)->select('id'))
+                ->delete();
 
             RateCardSection::query()->where('product_id', $product->id)->delete();
 
             $sections = [];
+            $links = [];
+            $now = now();
 
             foreach ($rows as $index => $row) {
                 $channels = $row['channel_ids'] ?? [];
@@ -43,20 +40,20 @@ final readonly class WriteRateCardSections
                     'sort_order' => $row['sort_order'] ?? $index,
                 ]);
 
-                if ($channels !== []) {
-                    $now = now();
-
-                    DB::table('rate_card_section_media_property')->insert(
-                        array_map(fn (string $channelId): array => [
-                            'section_id' => $section->id,
-                            'media_property_id' => $channelId,
-                            'created_at' => $now,
-                            'updated_at' => $now,
-                        ], $channels)
-                    );
+                foreach (array_unique($channels) as $channelId) {
+                    $links[] = [
+                        'section_id' => $section->id,
+                        'media_property_id' => $channelId,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
                 }
 
                 $sections[$section->key] = $section;
+            }
+
+            foreach (array_chunk($links, 500) as $chunk) {
+                DB::table('rate_card_section_media_property')->insert($chunk);
             }
 
             return $sections;

@@ -14,6 +14,7 @@ use App\Features\Catalog\Models\RateCardNote;
 use App\Features\Catalog\Models\RateCardSection;
 use App\Features\Catalog\Models\MediaProperty;
 use App\Features\Catalog\Persistence\WriteRateCardBlocks;
+use App\Features\Catalog\Persistence\WriteRateCardSections;
 use App\Features\Catalog\Support\MediaDirectory;
 use App\Features\Catalog\Support\RateCardPresenter;
 use App\Features\Identity\Api\ResolvesParties;
@@ -243,6 +244,41 @@ class MediaCatalogueTest extends TestCase
 
         $this->assertCount(1, $inserts);
         $this->assertSame($rows, app(PresentsMedia::class)->contentBlocks($product->id));
+    }
+
+    public function test_section_replacement_batches_channel_links_and_clears_empty_decks(): void
+    {
+        $product = $this->createMediaOffer();
+        $channel = MediaProperty::query()->create([
+            'name' => 'Batch channel',
+            'slug' => 'section-batch-channel',
+            'property_type' => 'channel',
+        ]);
+        $writer = app(WriteRateCardSections::class);
+        $rows = array_map(fn (int $index): array => [
+            'key' => 'section-'.$index,
+            'title' => 'Section '.$index,
+            'channel_ids' => [$channel->id],
+        ], range(1, 25));
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        try {
+            $sections = $writer->replaceForProduct($product, $rows);
+            $inserts = array_filter(DB::getQueryLog(), fn (array $query): bool => str_starts_with(strtolower($query['query']), 'insert into') && str_contains($query['query'], 'rate_card_section_media_property'));
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+
+        $this->assertCount(25, $sections);
+        $this->assertCount(1, $inserts);
+        $this->assertSame(25, DB::table('rate_card_section_media_property')->where('media_property_id', $channel->id)->count());
+
+        $this->assertSame([], $writer->replaceForProduct($product, []));
+        $this->assertSame(0, RateCardSection::query()->where('product_id', $product->id)->count());
+        $this->assertSame(0, DB::table('rate_card_section_media_property')->where('media_property_id', $channel->id)->count());
     }
 
     public function test_invalid_deck_metadata_ids_do_not_query_the_database(): void
