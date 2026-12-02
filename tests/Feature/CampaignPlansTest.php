@@ -275,7 +275,10 @@ class CampaignPlansTest extends TestCase
             ->set('email', 'buyer@example.com')
             ->set('consent', true)
             ->call('submit')
-            ->assertHasNoErrors();
+            ->assertHasNoErrors()
+            ->assertSee('Proposal request received.')
+            ->assertViewHas('options', [])
+            ->assertViewHas('services', []);
 
         $this->assertDatabaseHas('quotes', ['status' => 'requested', 'subtotal_amount' => 3000]);
         $this->assertDatabaseHas('quote_lines', ['product_id' => $offering->id, 'quantity' => 3, 'unit_price' => 1000, 'line_total' => 3000]);

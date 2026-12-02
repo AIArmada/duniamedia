@@ -124,6 +124,7 @@ class RateFinderTest extends TestCase
             'product_id' => $product->id,
             'section_id' => $section->id,
             'source_file' => 'test.pdf',
+            'page' => 1,
             'item' => 'Facet test rate',
             'price_rm' => 100,
         ]);

@@ -151,7 +151,7 @@ class QuoteBuilder extends Component
             return;
         }
 
-        $this->validateDetails();
+        $this->validateDetails($this->serviceOptions());
         $this->persistDetails($plan);
 
         return $this->redirectRoute('plans.show', ['instance' => $plan->instance]);
@@ -170,7 +170,8 @@ class QuoteBuilder extends Component
         }
 
         $this->step = 'details';
-        $this->validateDetails();
+        $serviceOptions = $this->serviceOptions();
+        $this->validateDetails($serviceOptions);
         $this->validate([
             'name' => 'required|string|max:120',
             'email' => 'required|email|max:255',
@@ -184,7 +185,7 @@ class QuoteBuilder extends Component
         $sellerId = app(ResolvesParties::class)->idForSlug('ra-media-relations')
             ?? throw new \RuntimeException('The seller party is not configured.');
 
-        $this->reference = DB::transaction(function () use ($plan, $plans, $sellerId): string {
+        $this->reference = DB::transaction(function () use ($plan, $plans, $sellerId, $serviceOptions): string {
             $locked = CartModel::query()->whereKey($plan->id)->whereNull('checked_out_at')->lockForUpdate()->firstOrFail();
             $this->persistDetails($locked);
             $summary = $plans->summary($locked);
@@ -222,7 +223,7 @@ class QuoteBuilder extends Component
                 subject: $this->objective ?: 'Quote request',
                 brief: $this->message ?: null,
                 lines: $lines,
-                addons: array_values(array_intersect_key($this->serviceOptions(), array_flip($this->addons))),
+                addons: array_values(array_intersect_key($serviceOptions, array_flip($this->addons))),
                 campaign: [
                     'plan_instance' => $locked->instance,
                     'starts_on' => $this->startsOn ?: null,
@@ -245,7 +246,6 @@ class QuoteBuilder extends Component
     {
         $plan = $this->reference === null ? $this->plan() : null;
         $summary = $plan ? app(PlanService::class)->summary($plan) : ['items' => collect(), 'subtotal' => 0, 'discount' => 0, 'total' => 0, 'conditions' => collect()];
-        $media = app(PresentsMedia::class);
         $details = $this->lineDetails($summary['items']);
         $rows = $summary['items']->map(function ($item) use ($details): array {
             $id = (string) $item->attributes->get('product_id');
@@ -265,8 +265,8 @@ class QuoteBuilder extends Component
             'plan' => $plan,
             'summary' => $summary,
             'rows' => $rows,
-            'options' => $media->optionList(),
-            'services' => $this->serviceOptions(),
+            'options' => $this->reference === null ? app(PresentsMedia::class)->optionList() : [],
+            'services' => $this->reference === null ? $this->serviceOptions() : [],
             'showCartTotals' => $rows->every(fn (array $row): bool => $row['priced'] || (int) $row['item']->price === 0),
         ])->layout('layouts.app', [
             'pageTitle' => 'Proposal Studio | Dunia Media',
@@ -322,12 +322,13 @@ class QuoteBuilder extends Component
         return app(ListsServices::class)->options();
     }
 
-    private function validateDetails(): void
+    /** @param array<string, string> $serviceOptions */
+    private function validateDetails(array $serviceOptions): void
     {
         $this->step = 'media';
         $this->validate([
             'addons' => 'array',
-            'addons.*' => ['string', 'distinct', Rule::in(array_keys($this->serviceOptions()))],
+            'addons.*' => ['string', 'distinct', Rule::in(array_keys($serviceOptions))],
         ]);
 
         $this->step = 'details';
