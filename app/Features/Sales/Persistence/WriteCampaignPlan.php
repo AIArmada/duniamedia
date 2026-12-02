@@ -88,11 +88,12 @@ final readonly class WriteCampaignPlan
 
         if (is_string($rateEntryId) && $rateEntryId !== '') {
             $line = $this->rateLines->find($rateEntryId);
-            abort_unless($line && $line->isPriced(), 404);
+            abort_unless($line !== null && $line->isPriced() && $line->productId === $item->attributes->get('product_id'), 404);
             $buyable = new RateLineBuyable($line);
         } else {
-            $buyable = Product::query()->findOrFail($item->attributes->get('product_id'));
-            abort_unless($this->media->contains($buyable->id), 404);
+            $productId = $item->attributes->get('product_id');
+            abort_unless(is_string($productId) && $this->media->contains($productId), 404);
+            $buyable = Product::query()->findOrFail($productId);
         }
 
         $cart->updateBuyable($buyable, max(1, $quantity), $itemId);
@@ -100,7 +101,10 @@ final readonly class WriteCampaignPlan
 
     public function removeItem(CartModel $plan, string $itemId): void
     {
-        Cart::getCartInstance($plan->instance)->remove($itemId);
+        $cart = Cart::getCartInstance($plan->instance);
+        abort_unless($cart->getItems()->has($itemId), 404);
+
+        $cart->remove($itemId);
     }
 
     public function setDetails(CartModel $plan, array $metadata): void

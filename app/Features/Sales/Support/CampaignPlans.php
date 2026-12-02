@@ -118,6 +118,11 @@ class CampaignPlans
         ];
     }
 
+    public function items(CartModel $plan): CartCollection
+    {
+        return Cart::getCartInstance($plan->instance)->getItems();
+    }
+
     public function markConverted(CartModel $plan): void
     {
         $this->writer->markConverted($plan);

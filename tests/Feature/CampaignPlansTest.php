@@ -92,6 +92,28 @@ class CampaignPlansTest extends TestCase
         $this->assertSame(1, $plans->summary($plan->fresh())['items']->first()->quantity);
     }
 
+    public function test_plan_builders_reject_malformed_product_ids_and_missing_items(): void
+    {
+        $plans = app(PlanService::class);
+        $plan = $plans->create('Validation test');
+
+        Livewire::test(CampaignPlanBuilder::class, ['instance' => $plan->instance])
+            ->set('offeringId', 'not-a-uuid')
+            ->call('addOffering')
+            ->assertHasErrors(['offeringId' => 'uuid'])
+            ->call('removeItem', 'missing-item')
+            ->assertStatus(404);
+
+        Livewire::test(QuoteBuilder::class, ['plan' => $plan->instance])
+            ->set('offeringId', 'not-a-uuid')
+            ->call('addOffering')
+            ->assertHasErrors(['offeringId' => 'uuid'])
+            ->call('updateQuantity', 'missing-item', 1)
+            ->assertStatus(404);
+
+        $this->assertTrue($plans->items($plan)->isEmpty());
+    }
+
     public function test_mix_conversion_rejects_invalid_selection_without_creating_a_plan(): void
     {
         $inactive = $this->createMediaOffer(['status' => 'draft']);

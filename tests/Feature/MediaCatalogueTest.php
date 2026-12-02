@@ -65,6 +65,38 @@ class MediaCatalogueTest extends TestCase
         $this->assertSame('100.00', $product->mediaProfile->price_from);
     }
 
+    public function test_public_deck_metadata_excludes_private_channels_and_their_assets(): void
+    {
+        $product = $this->createMediaOffer();
+        $profile = MediaProfile::query()->where('product_id', $product->id)->firstOrFail();
+        $public = MediaProperty::query()->create([
+            'name' => 'Public channel',
+            'slug' => 'public-channel',
+            'property_type' => 'channel',
+            'is_public' => true,
+        ]);
+        $private = MediaProperty::query()->create([
+            'name' => 'Private channel',
+            'slug' => 'private-channel',
+            'property_type' => 'channel',
+            'is_public' => false,
+        ]);
+        $profile->channels()->attach([$public->id, $private->id]);
+
+        foreach (['general' => null, 'public' => $public->id, 'private' => $private->id] as $name => $propertyId) {
+            RateCardAsset::query()->create([
+                'product_id' => $product->id,
+                'media_property_id' => $propertyId,
+                'path' => $name.'.webp',
+                'alt' => $name,
+            ]);
+        }
+
+        $catalogue = app(PresentsMedia::class);
+        $this->assertSame(['public-channel'], array_column($catalogue->channels($product->id), 'slug'));
+        $this->assertEqualsCanonicalizing(['general.webp', 'public.webp'], array_column($catalogue->assets($product->id), 'path'));
+    }
+
     public function test_media_profile_deck_relations_use_the_product_id(): void
     {
         $product = $this->createMediaOffer();

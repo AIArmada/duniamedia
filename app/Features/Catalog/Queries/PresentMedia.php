@@ -78,6 +78,7 @@ final readonly class PresentMedia implements PresentsMedia
         $products = $this->baseQuery()
             ->where('is_featured', true)
             ->latest('published_at')
+            ->orderBy('id')
             ->limit($limit)
             ->get();
 
@@ -94,6 +95,7 @@ final readonly class PresentMedia implements PresentsMedia
             ->whereKeyNot($productId)
             ->when($mediums !== null && $mediums !== [], fn (Builder $query) => $query->whereIn('id', MediaProfile::query()->select('product_id')->whereIn('medium', $mediums)))
             ->latest('published_at')
+            ->orderBy('id')
             ->limit($limit)
             ->get();
 
@@ -119,6 +121,7 @@ final readonly class PresentMedia implements PresentsMedia
                         ->orWhereIn('media_owner_party_id', $this->parties->searchIds($like))));
             })
             ->latest('published_at')
+            ->orderBy('id')
             ->limit($limit)
             ->get();
 
@@ -156,6 +159,7 @@ final readonly class PresentMedia implements PresentsMedia
         $products = $this->baseQuery()
             ->orderByDesc('is_featured')
             ->orderBy('name')
+            ->orderBy('id')
             ->get();
 
         return $this->presentMany($products);
@@ -200,7 +204,7 @@ final readonly class PresentMedia implements PresentsMedia
      */
     public function optionList(): array
     {
-        return $this->baseQuery()->orderBy('name')->pluck('name', 'id')->all();
+        return $this->baseQuery()->orderBy('name')->orderBy('id')->pluck('name', 'id')->all();
     }
 
     public function rateSections(string $productId): array
@@ -217,7 +221,9 @@ final readonly class PresentMedia implements PresentsMedia
         }
 
         return $profile->channels()
+            ->where('media_properties.is_public', true)
             ->orderBy('sort_order')
+            ->orderBy('media_properties.id')
             ->get()
             ->map(fn ($channel): array => [
                 'slug' => $channel->slug,
@@ -232,7 +238,10 @@ final readonly class PresentMedia implements PresentsMedia
     {
         return RateCardAsset::query()
             ->where('product_id', $productId)
+            ->where(fn (Builder $query) => $query->whereNull('media_property_id')
+                ->orWhereHas('mediaProperty', fn (Builder $property) => $property->where('is_public', true)))
             ->orderBy('sort_order')
+            ->orderBy('id')
             ->get()
             ->map(fn (RateCardAsset $asset): array => [
                 'path' => $asset->path,
@@ -285,7 +294,7 @@ final readonly class PresentMedia implements PresentsMedia
             summary: $product->short_description,
             description: $product->description,
             isFeatured: (bool) $product->is_featured,
-            status: $product->status?->value,
+            status: $product->status->value,
             medium: $profile?->medium,
             channelLabel: $profile?->channel_label,
             locationLabel: $profile?->location_label,

@@ -103,12 +103,6 @@ parameters:
 
 
 		-
-			message: '#^Using nullsafe property access on non\-nullable type AIArmada\\Products\\Enums\\ProductStatus\. Use \-\> instead\.$#'
-			identifier: nullsafe.neverNull
-			count: 1
-			path: app/Features/Catalog/Queries/PresentMedia.php
-
-		-
 			message: '#^Access to an undefined property AIArmada\\Products\\Models\\Product\:\:\$mediaProfile\.$#'
 			identifier: property.notFound
 			count: 3

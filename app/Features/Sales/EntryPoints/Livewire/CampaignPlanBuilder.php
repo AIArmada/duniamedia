@@ -48,15 +48,16 @@ class CampaignPlanBuilder extends Component
 
     public function addOffering(): void
     {
-        $data = $this->validate(['offeringId' => 'required|exists:products,id']);
+        $data = $this->validate(['offeringId' => 'bail|required|string|uuid|exists:products,id']);
 
         $product = Product::query()
             ->whereKey($data['offeringId'])
             ->firstOrFail();
 
-        abort_unless(app(PresentsMedia::class)->contains($product->id), 404);
+        $offer = app(PresentsMedia::class)->view($product->id);
+        abort_unless($offer !== null, 404);
 
-        app(PlanService::class)->addOffering($this->plan(), $product);
+        app(PlanService::class)->addPresentedOffering($this->plan(), $product, $offer, 1);
         $this->offeringId = '';
     }
 
