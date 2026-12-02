@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Sales\EntryPoints\Livewire;
 
-use AIArmada\Cart\Models\CartModel;
+use AIArmada\Cart\Features\LiveCart\Models\CartModel;
 use AIArmada\Products\Models\Product;
 use App\Features\Catalog\Api\PresentsMedia;
 use App\Features\Catalog\Api\PresentsRateLines;

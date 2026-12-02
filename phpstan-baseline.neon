@@ -12,11 +12,6 @@ parameters:
 			count: 1
 			path: app/Features/Catalog/EntryPoints/Filament/ProductResource/Pages/EditProduct.php
 
-		-
-			message: '#^Method App\\Features\\Catalog\\EntryPoints\\Livewire\\MediaExplorer\:\:ownerIdsMatching\(\) is unused\.$#'
-			identifier: method.unused
-			count: 1
-			path: app/Features/Catalog/EntryPoints/Livewire/MediaExplorer.php
 
 		-
 			message: '#^Relation ''mediaProfile'' is not found in AIArmada\\Products\\Models\\Product model\.$#'
@@ -111,11 +106,6 @@ parameters:
 
 
 
-		-
-			message: '#^Relation ''mediaProfile'' is not found in AIArmada\\Products\\Models\\Product model\.$#'
-			identifier: larastan.relationExistence
-			count: 2
-			path: app/Features/Catalog/Queries/PresentMedia.php
 
 		-
 			message: '#^Using nullsafe property access on non\-nullable type AIArmada\\Products\\Enums\\ProductStatus\. Use \-\> instead\.$#'

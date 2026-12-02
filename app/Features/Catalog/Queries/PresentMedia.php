@@ -27,14 +27,14 @@ final readonly class PresentMedia implements PresentsMedia
     {
         $product = $this->baseQuery()->find($productId);
 
-        return $product === null ? null : $this->present($product);
+        return $product === null ? null : $this->presentMany([$product])[0];
     }
 
     public function viewBySlug(string $slug): ?MediaOfferView
     {
         $product = $this->baseQuery()->where('slug', $slug)->first();
 
-        return $product === null ? null : $this->present($product);
+        return $product === null ? null : $this->presentMany([$product])[0];
     }
 
     /**
@@ -89,7 +89,7 @@ final readonly class PresentMedia implements PresentsMedia
     {
         $products = $this->baseQuery()
             ->whereKeyNot($productId)
-            ->when($mediums !== null && $mediums !== [], fn (Builder $query) => $query->whereHas('mediaProfile', fn (Builder $profile) => $profile->whereIn('medium', $mediums)))
+            ->when($mediums !== null && $mediums !== [], fn (Builder $query) => $query->whereIn('id', MediaProfile::query()->select('product_id')->whereIn('medium', $mediums)))
             ->latest('published_at')
             ->limit($limit)
             ->get();
@@ -109,11 +109,11 @@ final readonly class PresentMedia implements PresentsMedia
                 $sub->where('name', 'like', $like)
                     ->orWhere('short_description', 'like', $like)
                     ->orWhere('description', 'like', $like)
-                    ->orWhereHas('mediaProfile', fn (Builder $profile) => $profile
+                    ->orWhereIn('id', MediaProfile::query()->select('product_id')->where(fn (Builder $profile) => $profile
                         ->where('channel_label', 'like', $like)
                         ->orWhere('location_label', 'like', $like)
                         ->orWhere('audience_label', 'like', $like)
-                        ->orWhereIn('media_owner_party_id', $this->parties->searchIds($like)));
+                        ->orWhereIn('media_owner_party_id', $this->parties->searchIds($like))));
             })
             ->latest('published_at')
             ->limit($limit)
@@ -128,8 +128,8 @@ final readonly class PresentMedia implements PresentsMedia
         return Product::query()
             ->where(self::ACTIVE_MEDIA)
             ->where('slug', 'not like', 'demo-creator-%')
-            ->whereHas('mediaProfile')
-            ->with(['mediaProfile', 'media']);
+            ->whereIn('id', MediaProfile::query()->select('product_id'))
+            ->with('media');
     }
 
     public function contains(string $productId): bool
@@ -156,10 +156,18 @@ final readonly class PresentMedia implements PresentsMedia
      */
     private function presentMany(iterable $products): array
     {
+        $products = collect($products);
+
+        if ($products->isEmpty()) {
+            return [];
+        }
+
+        $profiles = MediaProfile::query()->whereIn('product_id', $products->pluck('id')->all())->get()->keyBy('product_id');
         $ownerIds = [];
 
         foreach ($products as $product) {
-            $profile = $product->getRelation('mediaProfile');
+            $profile = $profiles->get($product->id);
+            $product->setRelation('mediaProfile', $profile);
 
             if ($profile instanceof MediaProfile && $profile->media_owner_party_id !== null) {
                 $ownerIds[$profile->media_owner_party_id] = $profile->media_owner_party_id;
@@ -246,9 +254,9 @@ final readonly class PresentMedia implements PresentsMedia
     }
 
     /**
-     * @param  array<string, PartySummary>|null  $sellers
+     * @param  array<string, PartySummary>  $sellers
      */
-    private function present(Product $product, ?array $sellers = null): MediaOfferView
+    private function present(Product $product, array $sellers): MediaOfferView
     {
         $media = new MediaOffer($product);
         $profile = $product->getRelation('mediaProfile');
@@ -256,7 +264,7 @@ final readonly class PresentMedia implements PresentsMedia
         unset($specifications['documents'], $specifications['source_file']);
         $ownerId = $profile?->media_owner_party_id;
         $seller = $ownerId !== null
-            ? (($sellers ?? $this->parties->summariesByIds($ownerId))[$ownerId] ?? null)
+            ? ($sellers[$ownerId] ?? null)
             : null;
 
         return new MediaOfferView(
