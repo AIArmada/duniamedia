@@ -8,6 +8,7 @@
         <file>tests/Feature/CampaignPlansTest.php</file>
         <file>tests/Feature/OrderFlowTest.php</file>
         <file>tests/Feature/RatePlanTest.php</file>
+        <file>tests/Feature/RateFinderTest.php</file>
         <file>tests/Feature/PublicExperienceTest.php</file>
     </testsuite>
 </testsuites>

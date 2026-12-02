@@ -7,7 +7,6 @@ namespace App\Features\Catalog\Queries;
 use App\Features\Catalog\Api\PresentsRateLines;
 use App\Features\Catalog\Api\RateLineView;
 use App\Features\Catalog\Models\RateCardEntry;
-use App\Features\Catalog\Models\RateCardSection;
 use App\Features\Catalog\Support\MediaImage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
@@ -104,9 +103,7 @@ final readonly class PresentRateLines implements PresentsRateLines
     private function publicRates(): Builder
     {
         return RateCardEntry::query()
-            ->whereHas('rateSection', fn (Builder $section) => $section->where('key', '!=', RateCardSection::MEDIA_VALUE_KEY))
-            ->whereHas('rateSection.product', fn (Builder $product) => $product->where('status', 'active'))
-            ->whereHas('rateSection.channels', fn (Builder $channel) => $channel->where('is_public', true))
+            ->publiclyListed()
             ->with(['rateSection.channels' => fn ($channels) => $channels->where('is_public', true), 'rateSection.product.mediaProfile']);
     }
 

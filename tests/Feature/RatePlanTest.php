@@ -31,7 +31,7 @@ class RatePlanTest extends TestCase
         $this->withSession(['_token' => 'test-token']);
 
         $entry = RateCardEntry::query()
-            ->whereHas('rateSection', fn ($query) => $query->where('key', '!=', RateCardSection::MEDIA_VALUE_KEY))
+            ->publiclyListed()
             ->where('is_plan_selectable', true)
             ->where('price_rm', '>', 0)
             ->firstOrFail();

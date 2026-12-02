@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Features\Catalog\EntryPoints\Livewire\RateFinder;
 use App\Features\Catalog\Models\RateCardEntry;
+use App\Features\Catalog\Models\MediaProperty;
 use App\Features\Catalog\Models\RateCardSection;
 use Database\Seeders\MediaCatalogueSeeder;
 use Database\Seeders\RateCardContentSeeder;
@@ -33,8 +34,7 @@ class RateFinderTest extends TestCase
         $this->seed(MediaCatalogueSeeder::class);
         $this->seed(RateCardContentSeeder::class);
 
-        $entries = RateCardEntry::query()->whereHas('rateSection.product', fn ($query) => $query->where('status', 'active'))
-            ->whereHas('rateSection', fn ($query) => $query->where('key', '!=', RateCardSection::MEDIA_VALUE_KEY))
+        $entries = RateCardEntry::query()->publiclyListed()
             ->where('price_rm', '>', 0)->limit(5)->get();
         $this->assertCount(5, $entries);
 
@@ -62,14 +62,43 @@ class RateFinderTest extends TestCase
             ->assertSet('showComparison', false);
     }
 
+    public function test_rate_search_is_case_insensitive_and_excludes_private_channels(): void
+    {
+        $this->seed(MediaCatalogueSeeder::class);
+        $this->seed(RateCardContentSeeder::class);
+
+        $entry = RateCardEntry::query()->publiclyListed()->firstOrFail();
+        $entry->update(['item' => 'Unique Mixed Case Rate']);
+        $section = RateCardSection::query()->findOrFail($entry->section_id);
+        $private = MediaProperty::query()->create([
+            'name' => 'Private rate channel',
+            'slug' => 'private-rate-channel',
+            'property_type' => 'channel',
+            'is_public' => false,
+        ]);
+
+        $this->get('/rates?q=unique+mixed+case+rate')
+            ->assertOk()
+            ->assertSee('Unique Mixed Case Rate');
+
+        $section->channels()->sync([$private->id]);
+
+        $this->get('/rates?q=unique+mixed+case+rate')
+            ->assertOk()
+            ->assertDontSee('Unique Mixed Case Rate');
+
+        Livewire::test(RateFinder::class)
+            ->call('toggleComparison', $entry->id)
+            ->assertStatus(404);
+    }
+
     public function test_rate_filters_use_catalogue_units_packages_and_budget(): void
     {
         $this->seed(MediaCatalogueSeeder::class);
         $this->seed(RateCardContentSeeder::class);
 
         $entry = RateCardEntry::query()
-            ->whereHas('rateSection.product', fn ($query) => $query->where('status', 'active'))
-            ->whereHas('rateSection', fn ($query) => $query->where('key', '!=', RateCardSection::MEDIA_VALUE_KEY))
+            ->publiclyListed()
             ->whereNotNull('unit')
             ->where('is_package', true)
             ->where('price_rm', '>', 0)
