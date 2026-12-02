@@ -8,6 +8,7 @@ use App\Features\Creators\Api\ResolvesCreators;
 use App\Features\Identity\Api\ManagesParties;
 use App\Features\Sales\Api\RecordsEnquiries;
 use App\Shared\Contracts\VerifiesTurnstile;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
@@ -76,14 +77,16 @@ class ContactForm extends Component
             return;
         }
 
-        $party = $parties->createWithContact($data);
+        DB::transaction(function () use ($parties, $enquiries, $data): void {
+            $party = $parties->createWithContact($data);
 
-        $enquiries->record($party->value, [
-            'source' => 'contact',
-            'subject' => 'Website contact',
-            'brief' => $data['message'],
-            'consent_at' => now()->toIso8601String(),
-        ]);
+            $enquiries->record($party->value, [
+                'source' => 'contact',
+                'subject' => 'Website contact',
+                'brief' => $data['message'],
+                'consent_at' => now()->toIso8601String(),
+            ]);
+        });
 
         $this->submitted = true;
     }

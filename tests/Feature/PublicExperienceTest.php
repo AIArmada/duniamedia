@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Features\Advisor\Actions\SubmitAdvisorBrief;
 use App\Features\Advisor\EntryPoints\Livewire\MediaAdvisor;
 use App\Features\Advisor\Models\AdvisorSession;
+use App\Features\Catalog\Api\RegistersMediaAssets;
 use App\Features\Catalog\EntryPoints\Livewire\MediaExplorer;
 use App\Features\Catalog\Support\MediaDirectory;
 use App\Features\Clients\Api\ListsCampaigns;
@@ -18,6 +19,7 @@ use App\Features\Creators\Models\CreatorProfile;
 use App\Features\Creators\Persistence\WriteCreatorProfiles;
 use App\Features\Identity\Api\ManagesParties;
 use App\Features\Identity\Models\Party;
+use App\Features\Sales\Api\RecordsEnquiries;
 use App\Features\Sales\EntryPoints\Livewire\AssetOwnerForm;
 use App\Features\Sales\EntryPoints\Livewire\ContactForm;
 use App\Features\Sales\EntryPoints\Livewire\QuoteBuilder;
@@ -615,12 +617,50 @@ class PublicExperienceTest extends TestCase
             ->call('submit')
             ->assertHasNoErrors()
             ->assertSet('submitted', true)
-            ->assertSet('turnstileToken', '');
+            ->assertSet('turnstileToken', '')
+            ->call('submit')
+            ->assertSet('submitted', true);
 
+        $this->assertDatabaseCount('enquiries', 1);
+        $this->assertDatabaseCount('parties', 1);
+        Http::assertSentCount(1);
         Http::assertSent(fn (Request $request): bool => $request->url() === 'https://challenges.cloudflare.com/turnstile/v0/siteverify'
             && $request['secret'] === 'test-secret'
             && $request['response'] === 'verified-contact-token');
         $this->assertDatabaseHas('enquiries', ['source' => 'contact']);
+    }
+
+    public function test_contact_form_rolls_back_contact_when_enquiry_registration_fails(): void
+    {
+        $this->configureContactTurnstile();
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://challenges.cloudflare.com/turnstile/v0/siteverify' => Http::response([
+                'success' => true,
+                'action' => 'contact',
+                'hostname' => 'duniamedia.test',
+            ]),
+        ]);
+        $this->mock(RecordsEnquiries::class, function ($mock): void {
+            $mock->shouldReceive('record')->once()->andThrow(new \RuntimeException('Enquiry registration failed.'));
+        });
+
+        try {
+            Livewire::test(ContactForm::class)
+                ->set('name', 'Rollback Contact')
+                ->set('email', 'rollback@example.com')
+                ->set('message', 'We would like to discuss a campaign.')
+                ->set('consent', true)
+                ->set('turnstileToken', 'verified-contact-token')
+                ->call('submit');
+
+            $this->fail('Enquiry failure should propagate.');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('Enquiry registration failed.', $exception->getMessage());
+        }
+
+        $this->assertDatabaseCount('parties', 0);
+        $this->assertDatabaseCount('enquiries', 0);
     }
 
     public function test_public_contact_details_are_hidden_from_automated_collection(): void
@@ -916,6 +956,30 @@ class PublicExperienceTest extends TestCase
             ->assertDontSee('Pending Creator');
     }
 
+    public function test_creator_application_rolls_back_contact_when_asset_registration_fails(): void
+    {
+        $this->mock(RegistersMediaAssets::class, function ($mock): void {
+            $mock->shouldReceive('distributionPlatformId')->once()->andThrow(new \RuntimeException('Asset registration failed.'));
+        });
+
+        try {
+            Livewire::test(CreatorJoin::class)
+                ->set('name', 'Rollback Creator')
+                ->set('email', 'rollback@example.com')
+                ->set('handle', '@rollback')
+                ->set('niche', 'Travel')
+                ->set('consent', true)
+                ->call('submit');
+
+            $this->fail('Registration failure should propagate.');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('Asset registration failed.', $exception->getMessage());
+        }
+
+        $this->assertDatabaseCount('parties', 0);
+        $this->assertDatabaseCount('creator_profiles', 0);
+    }
+
     public function test_creator_application_creates_a_pending_creator_profile(): void
     {
         Livewire::test(CreatorJoin::class)
@@ -928,8 +992,12 @@ class PublicExperienceTest extends TestCase
             ->set('consent', true)
             ->call('submit')
             ->assertHasNoErrors()
+            ->assertSet('submitted', true)
+            ->call('submit')
             ->assertSet('submitted', true);
 
+        $this->assertDatabaseCount('creator_profiles', 1);
+        $this->assertDatabaseCount('parties', 1);
         $this->assertDatabaseHas('creator_profiles', ['verification_status' => 'pending', 'status' => 'pending']);
         $this->assertDatabaseCount('creator_accounts', 1);
     }
@@ -945,8 +1013,13 @@ class PublicExperienceTest extends TestCase
             ->set('consent', true)
             ->call('submit')
             ->assertHasNoErrors()
+            ->assertSet('submitted', true)
+            ->call('submit')
             ->assertSet('submitted', true);
 
+        $this->assertDatabaseCount('media_properties', 1);
+        $this->assertDatabaseCount('media_assets', 1);
+        $this->assertDatabaseCount('enquiries', 1);
         $this->assertDatabaseHas('media_properties', ['status' => 'prospect', 'property_type' => 'prospect']);
         $this->assertDatabaseHas('media_assets', ['status' => 'prospect']);
         $this->assertDatabaseHas('enquiries', ['source' => 'asset_submission']);
