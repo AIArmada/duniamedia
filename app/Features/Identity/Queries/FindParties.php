@@ -47,6 +47,12 @@ final readonly class FindParties implements ResolvesParties
         return Party::query()->where('slug', $slug)->value('id');
     }
 
+    /** @return array<string, string> */
+    public function idsBySlugs(string ...$slugs): array
+    {
+        return $slugs === [] ? [] : Party::query()->whereIn('slug', array_values(array_unique($slugs)))->pluck('id', 'slug')->all();
+    }
+
     public function displayName(string $id): ?string
     {
         return Party::query()->whereKey($id)->value('display_name');

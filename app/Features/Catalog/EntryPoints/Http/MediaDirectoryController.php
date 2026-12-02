@@ -51,12 +51,14 @@ class MediaDirectoryController extends Controller
 
                 return str_contains($haystack, mb_strtolower($query));
             }))
-            ->map(function (array $owner): array {
-                $owner['has_owner_filter'] = app(ResolvesParties::class)->idForSlug($owner['slug']) !== null;
-
-                return $owner;
-            })
             ->values();
+
+        $ownerIds = app(ResolvesParties::class)->idsBySlugs(...$owners->pluck('slug')->all());
+        $owners = $owners->map(function (array $owner) use ($ownerIds): array {
+            $owner['has_owner_filter'] = isset($ownerIds[$owner['slug']]);
+
+            return $owner;
+        });
 
         return view('pages.media-owners', [
             'owners' => $owners,

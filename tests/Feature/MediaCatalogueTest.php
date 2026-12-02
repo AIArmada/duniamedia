@@ -9,6 +9,9 @@ use AIArmada\Products\Models\Product;
 use App\Features\Catalog\Api\PresentsMedia;
 use App\Features\Catalog\Api\ResolvesMediaProfiles;
 use App\Features\Catalog\Models\MediaProfile;
+use App\Features\Catalog\Models\MediaProperty;
+use App\Features\Catalog\Support\MediaDirectory;
+use App\Features\Identity\Api\ResolvesParties;
 use App\Features\Creators\Models\CreatorProfile;
 use App\Features\Identity\Models\Party;
 use Database\Seeders\MediaCatalogueSeeder;
@@ -57,6 +60,44 @@ class MediaCatalogueTest extends TestCase
         $this->assertSame(0, $product->price);
         $this->assertSame('30s spot', $product->mediaProfile->unit_code);
         $this->assertSame('100.00', $product->mediaProfile->price_from);
+    }
+
+    public function test_directory_batches_owner_and_deck_lookups(): void
+    {
+        $owner = Party::factory()->create(['slug' => 'media-prima']);
+        $other = Party::factory()->create(['slug' => 'astro']);
+        $first = $this->createMediaOffer(['name' => 'First deck'], ['media_owner_party_id' => $owner->id]);
+        $second = $this->createMediaOffer(['name' => 'Second deck'], ['media_owner_party_id' => $owner->id]);
+        $inactive = $this->createMediaOffer(['status' => 'draft'], ['media_owner_party_id' => $owner->id]);
+
+        $property = MediaProperty::query()->create([
+            'name' => 'Batch channel',
+            'slug' => 'batch-channel',
+            'property_type' => 'channel',
+            'owner_party_id' => $owner->id,
+        ]);
+        $property->decks()->attach(MediaProfile::query()->whereIn('product_id', [$first->id, $second->id, $inactive->id])->pluck('id')->all());
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        try {
+            $ids = app(ResolvesParties::class)->idsBySlugs('media-prima', 'astro', 'missing', 'media-prima');
+            $ownerQueries = DB::getQueryLog();
+            DB::flushQueryLog();
+
+            $decks = MediaDirectory::rateCardsForProperty($property);
+            $this->assertSame(['First deck', 'Second deck'], $decks->map(fn ($deck) => $deck->product->name)->all());
+            $decks->each(fn ($deck) => $deck->displayImage());
+            $mediaQueries = array_filter(DB::getQueryLog(), fn (array $query): bool => preg_match('/^select\\s+\\*\\s+from\\s+["`]?media["`]?\\s/i', $query['query']) === 1);
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+
+        $this->assertEquals(['media-prima' => $owner->id, 'astro' => $other->id], $ids);
+        $this->assertCount(1, $ownerQueries);
+        $this->assertCount(1, $mediaQueries);
     }
 
     public function test_booking_profile_details_use_one_query_and_ignore_missing_profiles(): void

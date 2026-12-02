@@ -133,12 +133,6 @@ parameters:
 			path: app/Features/Catalog/Support/CataloguePricing.php
 
 		-
-			message: '#^Relation ''mediaProfile'' is not found in AIArmada\\Products\\Models\\Product model\.$#'
-			identifier: larastan.relationExistence
-			count: 2
-			path: app/Features/Catalog/Support/MediaDirectory.php
-
-		-
 			message: '#^Access to an undefined property AIArmada\\Products\\Models\\Product\:\:\$mediaProfile\.$#'
 			identifier: property.notFound
 			count: 3
