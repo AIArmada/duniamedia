@@ -6,6 +6,7 @@ use App\Features\Advisor\EntryPoints\Livewire\MediaAdvisor;
 use App\Features\Catalog\EntryPoints\Livewire\MediaExplorer;
 use App\Features\Catalog\Support\MediaDirectory;
 use App\Features\Clients\Support\ClientWork;
+use App\Features\Creators\Api\ListsCreators;
 use App\Features\Creators\EntryPoints\Livewire\CreatorExplorer;
 use App\Features\Creators\EntryPoints\Livewire\CreatorJoin;
 use App\Features\Creators\Models\CreatorProfile;
@@ -18,6 +19,7 @@ use Database\Seeders\DrqisCreatorSeeder;
 use Database\Seeders\ServiceSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
@@ -29,6 +31,31 @@ class PublicExperienceTest extends TestCase
 {
     use CreatesMediaOffers;
     use RefreshDatabase;
+
+    public function test_creator_options_resolve_names_in_one_party_query(): void
+    {
+        $first = Party::factory()->create(['display_name' => 'First Creator']);
+        $second = Party::factory()->create(['display_name' => 'Second Creator']);
+        $firstProfile = CreatorProfile::factory()->create(['creator_party_id' => $first->id, 'slug' => 'a-first']);
+        $secondProfile = CreatorProfile::factory()->create(['creator_party_id' => $second->id, 'slug' => 'b-second']);
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        try {
+            $options = app(ListsCreators::class)->options();
+            $partyQueries = array_filter(DB::getQueryLog(), fn (array $query): bool => preg_match('/\bfrom\s+["`]?parties\b/i', $query['query']) === 1);
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+
+        $this->assertSame([
+            ['id' => $firstProfile->id, 'name' => 'First Creator'],
+            ['id' => $secondProfile->id, 'name' => 'Second Creator'],
+        ], $options);
+        $this->assertCount(1, $partyQueries);
+    }
 
     public function test_public_routes_render_the_redesigned_experience(): void
     {

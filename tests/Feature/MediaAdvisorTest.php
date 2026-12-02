@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use AIArmada\Cart\Models\CartModel;
+use AIArmada\Cart\Features\LiveCart\Models\CartModel;
 use AIArmada\Products\Models\Product;
 use App\Features\Advisor\EntryPoints\Livewire\MediaAdvisor;
 use App\Features\Advisor\Models\AdvisorSession;

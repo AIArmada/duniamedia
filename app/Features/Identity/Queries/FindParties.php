@@ -52,6 +52,16 @@ final readonly class FindParties implements ResolvesParties
         return Party::query()->whereKey($id)->value('display_name');
     }
 
+    /** @return array<string, string> */
+    public function displayNamesByIds(string ...$ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        return Party::query()->whereKey($ids)->pluck('display_name', 'id')->all();
+    }
+
     public function logoUrl(string $id): ?string
     {
         $url = Party::query()->find($id)?->displayLogo();

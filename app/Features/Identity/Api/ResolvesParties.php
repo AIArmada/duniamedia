@@ -22,6 +22,9 @@ interface ResolvesParties
 
     public function displayName(string $id): ?string;
 
+    /** @return array<string, string> */
+    public function displayNamesByIds(string ...$ids): array;
+
     public function logoUrl(string $id): ?string;
 
     /**
