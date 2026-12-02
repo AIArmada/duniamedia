@@ -9,6 +9,24 @@ use App\Features\Catalog\Models\MediaProfile;
 
 final readonly class ResolveMediaProfiles implements ResolvesMediaProfiles
 {
+    public function bookingDetailsByProductIds(string ...$productIds): array
+    {
+        if ($productIds === []) {
+            return [];
+        }
+
+        $details = [];
+
+        foreach (MediaProfile::query()->whereIn('product_id', array_unique($productIds))->get(['product_id', 'placement_id', 'inventory_window_id']) as $profile) {
+            $details[$profile->product_id] = [
+                'placement_id' => $profile->placement_id,
+                'inventory_window_id' => $profile->inventory_window_id,
+            ];
+        }
+
+        return $details;
+    }
+
     public function placementId(string $productId): ?string
     {
         return $this->column($productId, 'placement_id');

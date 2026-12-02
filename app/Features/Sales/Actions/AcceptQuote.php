@@ -33,8 +33,6 @@ final readonly class AcceptQuote
         return DB::transaction(function () use ($quoteId): Order {
             $quote = Quote::query()->whereKey($quoteId)->lockForUpdate()->firstOrFail();
 
-            $quote->loadMissing('lines.product');
-
             if ($quote->order_id !== null) {
                 return Order::query()->findOrFail($quote->order_id);
             }
@@ -42,6 +40,11 @@ final readonly class AcceptQuote
             if (in_array($quote->status, ['declined', 'expired'], true) || $quote->isExpired()) {
                 throw new RuntimeException('This quote can no longer be accepted.');
             }
+
+            $quote->loadMissing('lines.product');
+
+            $productIds = $quote->lines->pluck('product_id')->filter()->unique()->values()->all();
+            $profiles = $this->mediaProfiles->bookingDetailsByProductIds(...$productIds);
 
             $items = [];
             $subtotal = 0;
@@ -97,14 +100,14 @@ final readonly class AcceptQuote
                 BookingLine::query()->create([
                     'booking_id' => $booking->id,
                     'product_id' => $line->product_id,
-                    'placement_id' => $line->product_id === null ? null : $this->mediaProfiles->placementId($line->product_id),
-                    'inventory_window_id' => $line->product_id === null ? null : $this->mediaProfiles->inventoryWindowId($line->product_id),
+                    'placement_id' => $profiles[$line->product_id]['placement_id'] ?? null,
+                    'inventory_window_id' => $profiles[$line->product_id]['inventory_window_id'] ?? null,
                     'quantity' => $line->quantity,
                     'unit_price' => $line->unit_price,
                 ]);
             }
 
-            $this->holdCapacity($order, $quote);
+            $this->holdCapacity($order, $quote, $profiles);
 
             $quote->forceFill([
                 'order_id' => $order->id,
@@ -116,18 +119,20 @@ final readonly class AcceptQuote
         });
     }
 
-    private function holdCapacity(Order $order, Quote $quote): void
+    /** @param array<string, array{placement_id: ?string, inventory_window_id: ?string}> $profiles */
+    private function holdCapacity(Order $order, Quote $quote, array $profiles): void
     {
         $lines = [];
+        $pools = [];
 
         foreach ($quote->lines as $line) {
-            $windowId = $line->product_id === null ? null : $this->mediaProfiles->inventoryWindowId($line->product_id);
+            $windowId = $profiles[$line->product_id]['inventory_window_id'] ?? null;
 
             if ($windowId === null) {
                 continue;
             }
 
-            $pool = $this->capacity->poolForWindow($windowId);
+            $pool = $pools[$windowId] ??= $this->capacity->poolForWindow($windowId);
 
             $lines[] = [
                 'resource_key' => $pool['resource_key'],

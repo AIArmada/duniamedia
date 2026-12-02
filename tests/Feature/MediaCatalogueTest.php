@@ -7,6 +7,7 @@ use AIArmada\Products\Enums\ProductStatus;
 use AIArmada\Products\Enums\ProductVisibility;
 use AIArmada\Products\Models\Product;
 use App\Features\Catalog\Api\PresentsMedia;
+use App\Features\Catalog\Api\ResolvesMediaProfiles;
 use App\Features\Catalog\Models\MediaProfile;
 use App\Features\Creators\Models\CreatorProfile;
 use App\Features\Identity\Models\Party;
@@ -56,6 +57,32 @@ class MediaCatalogueTest extends TestCase
         $this->assertSame(0, $product->price);
         $this->assertSame('30s spot', $product->mediaProfile->unit_code);
         $this->assertSame('100.00', $product->mediaProfile->price_from);
+    }
+
+    public function test_booking_profile_details_use_one_query_and_ignore_missing_profiles(): void
+    {
+        $first = $this->createMediaOffer([], ['placement_id' => null, 'inventory_window_id' => null]);
+        $second = $this->createMediaOffer([], ['placement_id' => null, 'inventory_window_id' => null]);
+        $missing = Product::factory()->create();
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        try {
+            $resolver = app(ResolvesMediaProfiles::class);
+            $this->assertSame([], $resolver->bookingDetailsByProductIds());
+            $details = $resolver->bookingDetailsByProductIds($first->id, $second->id, $first->id, $missing->id);
+            $queries = DB::getQueryLog();
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+
+        $this->assertCount(1, $queries);
+        $this->assertCount(2, $details);
+        $this->assertSame(['placement_id' => null, 'inventory_window_id' => null], $details[$first->id]);
+        $this->assertSame(['placement_id' => null, 'inventory_window_id' => null], $details[$second->id]);
+        $this->assertArrayNotHasKey($missing->id, $details);
     }
 
     public function test_catalogue_batches_seller_lookups_and_preserves_requested_order(): void
