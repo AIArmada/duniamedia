@@ -78,6 +78,33 @@ class CampaignPlansTest extends TestCase
         $this->assertDatabaseHas('carts', ['id' => $foreign->id]);
     }
 
+    public function test_plan_writer_rejects_stale_converted_deleted_and_foreign_plans(): void
+    {
+        $plans = app(PlanService::class);
+        $converted = $plans->create('Converted plan');
+        $deleted = $plans->create('Deleted plan');
+        $plans->markConverted($converted);
+        $plans->delete($deleted);
+        $foreign = CartModel::query()->create([
+            'identifier' => 'foreign-identifier',
+            'instance' => 'plan-foreign',
+            'metadata' => ['name' => 'Foreign plan'],
+        ]);
+
+        foreach ([$converted, $deleted, $foreign] as $plan) {
+            try {
+                $plans->setDetails($plan, ['name' => 'Unauthorized update']);
+                $this->fail('A stale or foreign plan must not be writable.');
+            } catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) {
+                $this->assertSame(404, $exception->getStatusCode());
+            }
+        }
+
+        $this->assertDatabaseCount('carts', 2);
+        $this->assertSame('Converted plan', $converted->fresh()->getMetadataValue('name'));
+        $this->assertSame('Foreign plan', $foreign->fresh()->getMetadataValue('name'));
+    }
+
     public function test_campaign_builder_rejects_quantities_outside_the_proposal_limit(): void
     {
         $offering = $this->createMediaOffer(['price' => 100000], ['pricing_mode' => 'fixed']);
