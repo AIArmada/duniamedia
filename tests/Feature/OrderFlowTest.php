@@ -319,7 +319,10 @@ class OrderFlowTest extends TestCase
 
         foreach ([
             fn () => app(WriteQuotes::class)->update($quote, ['status' => 'draft']),
+            fn () => app(WriteQuotes::class)->upsert(['id' => $quote->id], ['status' => 'draft']),
+            fn () => app(WriteQuotes::class)->delete($quote),
             fn () => app(WriteQuoteLines::class)->update($line, ['unit_price' => 1]),
+            fn () => app(WriteQuoteLines::class)->upsert(['id' => $line->id], ['unit_price' => 1]),
             fn () => app(WriteQuoteLines::class)->create(['quote_id' => $quote->id, 'description' => 'Late line']),
             fn () => app(WriteQuoteLines::class)->delete($line),
         ] as $mutation) {

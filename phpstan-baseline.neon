@@ -353,18 +353,6 @@ parameters:
 			path: app/Features/Sales/Persistence/WriteFlightPlacements.php
 
 		-
-			message: '#^Method App\\Features\\Sales\\Persistence\\WriteQuoteLines\:\:update\(\) should return App\\Features\\Sales\\Models\\QuoteLine but returns Illuminate\\Database\\Eloquent\\Model\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Features/Sales/Persistence/WriteQuoteLines.php
-
-		-
-			message: '#^Method App\\Features\\Sales\\Persistence\\WriteQuotes\:\:update\(\) should return App\\Features\\Sales\\Models\\Quote but returns Illuminate\\Database\\Eloquent\\Model\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Features/Sales/Persistence/WriteQuotes.php
-
-		-
 			message: '#^Call to function method_exists\(\) with \$this\(App\\Platform\\PlatformServiceProvider\) and ''optimizes'' will always evaluate to true\.$#'
 			identifier: function.alreadyNarrowedType
 			count: 1

@@ -51,7 +51,15 @@ final readonly class WriteQuoteLines
      */
     public function upsert(array $keys, array $attributes): QuoteLine
     {
-        return QuoteLine::query()->updateOrCreate($keys, $attributes);
+        return DB::transaction(function () use ($keys, $attributes): QuoteLine {
+            $line = QuoteLine::query()->where($keys)->first();
+
+            if ($line !== null) {
+                return $this->update($line, $attributes);
+            }
+
+            return $this->create(array_merge($keys, $attributes));
+        });
     }
 
     public function delete(Model $record): void
