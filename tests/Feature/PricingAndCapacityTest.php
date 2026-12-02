@@ -22,6 +22,7 @@ use App\Features\Inventory\Api\ListsInventoryWindows;
 use App\Features\Inventory\Api\ReservesCapacity;
 use App\Features\Inventory\Models\InventoryPool;
 use App\Features\Inventory\Models\InventoryWindow;
+use App\Features\Inventory\Persistence\WriteInventoryWindows;
 use App\Features\Sales\Actions\RequestQuote;
 use App\Features\Sales\EntryPoints\Livewire\QuoteBuilder;
 use App\Features\Sales\Models\Quote;
@@ -312,6 +313,50 @@ class PricingAndCapacityTest extends TestCase
         $service->release('resize-capacity-test');
         $this->assertSame(1, $capacity->handle($window)['capacity']);
         $this->assertSame(1, $service->available($keys['resource_key'], $keys['scope_key']));
+    }
+
+    public function test_inventory_window_updates_keep_provisioned_capacity_consistent(): void
+    {
+        $pool = InventoryPool::query()->create([
+            'placement_id' => (string) \Illuminate\Support\Str::uuid7(),
+            'unit_code' => 'spot',
+            'capacity_model' => 'quantity',
+        ]);
+        $window = InventoryWindow::query()->create([
+            'pool_id' => $pool->id,
+            'starts_at' => now(),
+            'ends_at' => now()->addMonth(),
+            'capacity' => 3,
+        ]);
+
+        $keys = app(EnsureCapacityPool::class)->handle($window);
+        $service = app(ScopedCapacityReservationServiceInterface::class);
+        $writer = app(WriteInventoryWindows::class);
+        $service->reserve('window-write-test', [new ScopedCapacityLine($keys['resource_key'], $keys['scope_key'], 2)], 600);
+
+        $writer->update($window, ['capacity' => 5]);
+        $this->assertSame(3, $service->available($keys['resource_key'], $keys['scope_key']));
+
+        foreach ([
+            fn () => $writer->upsert(['id' => $window->id], ['capacity' => 1]),
+            fn () => $writer->update($window, ['ends_at' => now()->addMonths(2)]),
+            fn () => $writer->delete($window),
+        ] as $mutation) {
+            try {
+                $mutation();
+                $this->fail('Provisioned capacity must not be invalidated.');
+            } catch (\RuntimeException $exception) {
+                $this->assertStringContainsString('cannot be', $exception->getMessage());
+            }
+
+            $this->assertDatabaseHas('inventory_windows', ['id' => $window->id, 'capacity' => 5]);
+            $this->assertSame(3, $service->available($keys['resource_key'], $keys['scope_key']));
+        }
+
+        $service->release('window-write-test');
+        $writer->upsert(['id' => $window->id], ['capacity' => 1]);
+        $this->assertSame(1, $service->available($keys['resource_key'], $keys['scope_key']));
+        $this->assertDatabaseHas('inventory_windows', ['id' => $window->id, 'capacity' => 1]);
     }
 
     public function test_capacity_lookup_rejects_malformed_window_ids_without_queries(): void

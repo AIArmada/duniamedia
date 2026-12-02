@@ -265,12 +265,6 @@ parameters:
 			path: app/Features/Inventory/Persistence/WriteInventoryPools.php
 
 		-
-			message: '#^Method App\\Features\\Inventory\\Persistence\\WriteInventoryWindows\:\:update\(\) should return App\\Features\\Inventory\\Models\\InventoryWindow but returns Illuminate\\Database\\Eloquent\\Model\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Features/Inventory/Persistence/WriteInventoryWindows.php
-
-		-
 			message: '#^Method App\\Features\\Locations\\Persistence\\WriteGeoMarkets\:\:update\(\) should return App\\Features\\Locations\\Models\\GeoMarket but returns Illuminate\\Database\\Eloquent\\Model\.$#'
 			identifier: return.type
 			count: 1

@@ -4,11 +4,20 @@ declare(strict_types=1);
 
 namespace App\Features\Inventory\Persistence;
 
+use AIArmada\Inventory\Contracts\ScopedCapacityReservationServiceInterface;
+use App\Features\Inventory\Actions\EnsureCapacityPool;
 use App\Features\Inventory\Models\InventoryWindow;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 final readonly class WriteInventoryWindows
 {
+    public function __construct(
+        private EnsureCapacityPool $capacity,
+        private ScopedCapacityReservationServiceInterface $reservations,
+    ) {}
+
     /**
      * @param  array<string, mixed>  $attributes
      */
@@ -22,10 +31,11 @@ final readonly class WriteInventoryWindows
      */
     public function update(Model $record, array $attributes): InventoryWindow
     {
-        $record->fill($attributes);
-        $record->save();
+        return $record->getConnection()->transaction(function () use ($record, $attributes): InventoryWindow {
+            $window = InventoryWindow::query()->whereKey($record->getKey())->lockForUpdate()->firstOrFail();
 
-        return $record;
+            return $this->updateLockedWindow($window, $attributes);
+        });
     }
 
     /**
@@ -34,11 +44,54 @@ final readonly class WriteInventoryWindows
      */
     public function upsert(array $keys, array $attributes): InventoryWindow
     {
-        return InventoryWindow::query()->updateOrCreate($keys, $attributes);
+        return DB::transaction(function () use ($keys, $attributes): InventoryWindow {
+            $window = InventoryWindow::query()->where($keys)->lockForUpdate()->first();
+
+            return $window === null
+                ? $this->create(array_merge($keys, $attributes))
+                : $this->updateLockedWindow($window, $attributes);
+        });
     }
 
     public function delete(Model $record): void
     {
-        $record->delete();
+        $record->getConnection()->transaction(function () use ($record): void {
+            $window = InventoryWindow::query()->whereKey($record->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($this->isProvisioned($window)) {
+                throw new RuntimeException('A provisioned inventory window cannot be deleted.');
+            }
+
+            $window->delete();
+        });
+    }
+
+    /** @param array<string, mixed> $attributes */
+    private function updateLockedWindow(InventoryWindow $window, array $attributes): InventoryWindow
+    {
+        $resourceKey = $this->capacity->resourceKey($window);
+        $scopeKey = $this->capacity->scopeKey($window);
+        $window->fill($attributes);
+
+        if ($window->isDirty(['pool_id', 'capacity', 'starts_at', 'ends_at'])
+            && $this->reservations->available($resourceKey, $scopeKey) !== null) {
+            if ($window->isDirty(['pool_id', 'starts_at', 'ends_at'])) {
+                throw new RuntimeException('A provisioned inventory window cannot be moved or rescheduled.');
+            }
+
+            $this->reservations->setCapacity($resourceKey, $scopeKey, (int) $window->capacity);
+        }
+
+        $window->save();
+
+        return $window;
+    }
+
+    private function isProvisioned(InventoryWindow $window): bool
+    {
+        return $this->reservations->available(
+            $this->capacity->resourceKey($window),
+            $this->capacity->scopeKey($window),
+        ) !== null;
     }
 }
