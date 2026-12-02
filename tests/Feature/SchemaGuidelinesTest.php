@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Features\Catalog\Models\Placement;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
@@ -62,18 +61,12 @@ class SchemaGuidelinesTest extends TestCase
 
     public function test_schema_has_no_foreign_keys_or_soft_delete_columns(): void
     {
-        if (DB::connection()->getDriverName() !== 'sqlite') {
-            $this->markTestSkipped('The foreign-key audit uses SQLite pragmas.');
-        }
-
-        foreach (Schema::getTableListing() as $table) {
-            $table = str_replace(['"', '`', 'main.'], '', $table);
-
+        foreach (Schema::getTableListing(schemaQualified: false) as $table) {
             if (in_array($table, ['inventory_capacity_holds', 'promotionables', 'tax_zone_areas', 'tax_zones', 'voucher_usage', 'voucher_wallets'], true)) {
                 continue;
             }
 
-            $foreignKeys = DB::select('PRAGMA foreign_key_list("'.$table.'")');
+            $foreignKeys = Schema::getForeignKeys($table);
             $this->assertSame([], $foreignKeys, "Foreign keys found on {$table}.");
 
             $columns = array_column(Schema::getColumns($table), 'name');

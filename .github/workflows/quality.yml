@@ -17,6 +17,20 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: duniamedia_test
+          POSTGRES_USER: duniamedia_test
+          POSTGRES_PASSWORD: test-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U duniamedia_test -d duniamedia_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
       APP_ENV: testing
       APP_KEY: 'base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='
@@ -42,7 +56,7 @@ jobs:
           php-version: '8.5'
           tools: composer:2.11.3
           coverage: none
-          extensions: bcmath, exif, gd, intl, mbstring, pcntl, pdo_sqlite, sqlite3, zip
+          extensions: bcmath, exif, gd, intl, mbstring, pcntl, pdo_pgsql, pdo_sqlite, sqlite3, zip
 
       - name: Set up Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -91,6 +105,9 @@ jobs:
 
       - name: Tests
         run: php artisan test --compact
+
+      - name: PostgreSQL critical-path integration tests
+        run: php artisan test --compact --configuration=phpunit.postgresql.xml
 
       - name: Frontend dependency security audit
         if: ${{ !cancelled() && steps.frontend-dependencies.outcome == 'success' }}
