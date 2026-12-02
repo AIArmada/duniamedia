@@ -5,9 +5,9 @@ declare(strict_types=1);
 $tablePrefix = env('VOUCHERS_TABLE_PREFIX', env('COMMERCE_TABLE_PREFIX', ''));
 
 $tables = [
-    'vouchers' => $tablePrefix . 'vouchers',
-    'voucher_usage' => $tablePrefix . 'voucher_usage',
-    'voucher_wallets' => $tablePrefix . 'voucher_wallets',
+    'vouchers' => $tablePrefix.'vouchers',
+    'voucher_usage' => $tablePrefix.'voucher_usage',
+    'voucher_wallets' => $tablePrefix.'voucher_wallets',
 ];
 
 return [
@@ -104,8 +104,8 @@ return [
     */
     'owner' => [
         'enabled' => env('VOUCHERS_OWNER_ENABLED', false),
-        'include_global' => false,
-        'auto_assign_on_create' => true,
+        'include_global' => env('VOUCHERS_OWNER_INCLUDE_GLOBAL', false),
+        'auto_assign_on_create' => env('VOUCHERS_OWNER_AUTO_ASSIGN_ON_CREATE', true),
     ],
 
     /*

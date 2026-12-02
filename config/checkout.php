@@ -122,8 +122,8 @@ return [
     */
     'owner' => [
         'enabled' => env('CHECKOUT_OWNER_ENABLED', false),
-        'include_global' => false,
-        'auto_assign_on_create' => true,
+        'include_global' => env('CHECKOUT_OWNER_INCLUDE_GLOBAL', false),
+        'auto_assign_on_create' => env('CHECKOUT_OWNER_AUTO_ASSIGN_ON_CREATE', true),
     ],
 
     /*

@@ -7,7 +7,7 @@ namespace App\Features\Sales\Support;
 use AIArmada\Cart\Collections\CartCollection;
 use AIArmada\Cart\Collections\CartConditionCollection;
 use AIArmada\Cart\Facades\Cart;
-use AIArmada\Cart\Models\CartModel;
+use AIArmada\Cart\Features\LiveCart\Models\CartModel;
 use AIArmada\Cart\Support\CartIdentifierResolver;
 use AIArmada\Products\Models\Product;
 use App\Features\Catalog\Api\PresentsMedia;

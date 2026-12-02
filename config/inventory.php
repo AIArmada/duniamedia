@@ -5,22 +5,22 @@ declare(strict_types=1);
 $tablePrefix = 'inventory_';
 
 $tables = [
-    'locations' => $tablePrefix . 'locations',
-    'levels' => $tablePrefix . 'levels',
-    'movements' => $tablePrefix . 'movements',
-    'allocations' => $tablePrefix . 'stock_allocations',
-    'batches' => $tablePrefix . 'batches',
-    'serials' => $tablePrefix . 'serials',
-    'serial_history' => $tablePrefix . 'serial_history',
-    'cost_layers' => $tablePrefix . 'cost_layers',
-    'standard_costs' => $tablePrefix . 'standard_costs',
-    'valuation_snapshots' => $tablePrefix . 'valuation_snapshots',
-    'backorders' => $tablePrefix . 'backorders',
-    'demand_history' => $tablePrefix . 'demand_history',
-    'supplier_leadtimes' => $tablePrefix . 'supplier_leadtimes',
-    'reorder_suggestions' => $tablePrefix . 'reorder_suggestions',
-    'reservations' => $tablePrefix . 'reservations',
-    'operations' => $tablePrefix . 'operations',
+    'locations' => $tablePrefix.'locations',
+    'levels' => $tablePrefix.'levels',
+    'movements' => $tablePrefix.'movements',
+    'allocations' => $tablePrefix.'stock_allocations',
+    'batches' => $tablePrefix.'batches',
+    'serials' => $tablePrefix.'serials',
+    'serial_history' => $tablePrefix.'serial_history',
+    'cost_layers' => $tablePrefix.'cost_layers',
+    'standard_costs' => $tablePrefix.'standard_costs',
+    'valuation_snapshots' => $tablePrefix.'valuation_snapshots',
+    'backorders' => $tablePrefix.'backorders',
+    'demand_history' => $tablePrefix.'demand_history',
+    'supplier_leadtimes' => $tablePrefix.'supplier_leadtimes',
+    'reorder_suggestions' => $tablePrefix.'reorder_suggestions',
+    'reservations' => $tablePrefix.'reservations',
+    'operations' => $tablePrefix.'operations',
 ];
 
 return [
@@ -66,9 +66,9 @@ return [
     |
     */
     'owner' => [
-        'enabled' => false,
-        'include_global' => false,
-        'auto_assign_on_create' => true,
+        'enabled' => env('INVENTORY_OWNER_ENABLED', false),
+        'include_global' => env('INVENTORY_OWNER_INCLUDE_GLOBAL', false),
+        'auto_assign_on_create' => env('INVENTORY_OWNER_AUTO_ASSIGN_ON_CREATE', true),
     ],
 
     /*

@@ -427,13 +427,13 @@ parameters:
 			path: app/Features/Sales/EntryPoints/Filament/QuoteResource.php
 
 		-
-			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, AIArmada\\Cart\\Models\\CartModel\|null given\.$#'
+			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, AIArmada\\Cart\\Features\\LiveCart\\Models\\CartModel\|null given\.$#'
 			identifier: argument.type
 			count: 2
 			path: app/Features/Sales/EntryPoints/Livewire/CampaignPlanBuilder.php
 
 		-
-			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, AIArmada\\Cart\\Models\\CartModel\|null given\.$#'
+			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, AIArmada\\Cart\\Features\\LiveCart\\Models\\CartModel\|null given\.$#'
 			identifier: argument.type
 			count: 1
 			path: app/Features/Sales/EntryPoints/Livewire/CampaignPlans.php

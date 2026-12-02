@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Inventory\Actions;
 
-use AIArmada\Inventory\Models\CapacityPool;
+use AIArmada\Inventory\Features\ScopedCapacity\Models\CapacityPool;
 use App\Features\Inventory\Models\InventoryPool;
 use App\Features\Inventory\Models\InventoryWindow;
 

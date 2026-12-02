@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Sales\Actions;
 
-use AIArmada\Orders\Actions\CreateOrder;
+use AIArmada\Orders\Features\Lifecycle\Actions\CreateOrder;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Tax\Contracts\TaxCalculatorInterface;
 use App\Features\Catalog\Api\ResolvesMediaProfiles;

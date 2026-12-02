@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Sales\Actions;
 
-use AIArmada\Orders\Actions\RegisterOrderPayment;
+use AIArmada\Orders\Features\Payments\Actions\RegisterOrderPayment;
 use AIArmada\Orders\Models\Order;
 use App\Features\Inventory\Api\ReservesCapacity;
 use Illuminate\Support\Str;

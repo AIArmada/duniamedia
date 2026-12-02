@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\Inventory\Queries;
 
+use AIArmada\Inventory\Contracts\ScopedCapacityReservationServiceInterface;
 use AIArmada\Inventory\Data\ScopedCapacityLine;
-use AIArmada\Inventory\Services\Stock\ScopedCapacityReservationService;
 use App\Features\Inventory\Actions\EnsureCapacityPool;
 use App\Features\Inventory\Api\ReservesCapacity;
 use App\Features\Inventory\Models\InventoryWindow;
@@ -15,7 +15,7 @@ final readonly class ReserveCapacity implements ReservesCapacity
 {
     public function __construct(
         private EnsureCapacityPool $capacity,
-        private ScopedCapacityReservationService $reservations,
+        private ScopedCapacityReservationServiceInterface $reservations,
     ) {}
 
     /**

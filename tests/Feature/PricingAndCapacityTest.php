@@ -2,8 +2,8 @@
 
 namespace Tests\Feature;
 
+use AIArmada\Inventory\Contracts\ScopedCapacityReservationServiceInterface;
 use AIArmada\Inventory\Data\ScopedCapacityLine;
-use AIArmada\Inventory\Services\Stock\ScopedCapacityReservationService;
 use AIArmada\Orders\Events\OrderCanceled;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Pricing\Models\Price;
@@ -114,7 +114,7 @@ class PricingAndCapacityTest extends TestCase
         $capacity = app(EnsureCapacityPool::class);
         $capacity->handle($window);
 
-        $service = app(ScopedCapacityReservationService::class);
+        $service = app(ScopedCapacityReservationServiceInterface::class);
         $line = new ScopedCapacityLine(
             $capacity->resourceKey($window),
             $capacity->scopeKey($window),

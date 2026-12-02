@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Sales\EntryPoints\Livewire;
 
-use AIArmada\Cart\Models\CartModel;
+use AIArmada\Cart\Features\LiveCart\Models\CartModel;
 use AIArmada\Products\Models\Product;
 use App\Features\Catalog\Api\PresentsMedia;
 use App\Features\Catalog\Api\PresentsRateLines;
@@ -14,6 +14,8 @@ use App\Features\Identity\Api\ResolvesParties;
 use App\Features\Sales\Actions\RequestQuote;
 use App\Features\Sales\Support\CampaignPlans as PlanService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
@@ -130,7 +132,7 @@ class QuoteBuilder extends Component
 
     public function updatedAddons(): void
     {
-        $this->validate(['addons' => 'array', 'addons.*' => ['string', 'distinct', \Illuminate\Validation\Rule::in(array_keys($this->serviceOptions()))]]);
+        $this->validate(['addons' => 'array', 'addons.*' => ['string', 'distinct', Rule::in(array_keys($this->serviceOptions()))]]);
 
         if ($plan = $this->plan()) {
             app(PlanService::class)->setDetails($plan, ['services' => $this->addons]);
@@ -190,7 +192,7 @@ class QuoteBuilder extends Component
 
             if ($summary['items']->isEmpty()) {
                 $this->step = 'media';
-                throw \Illuminate\Validation\ValidationException::withMessages(['media' => 'Select at least one media opportunity.']);
+                throw ValidationException::withMessages(['media' => 'Select at least one media opportunity.']);
             }
 
             foreach ($summary['items'] as $item) {
@@ -199,7 +201,7 @@ class QuoteBuilder extends Component
                 $rateLine = is_string($rateEntryId) ? app(PresentsRateLines::class)->find($rateEntryId) : null;
                 if (! $media->contains($id) || ($rateEntryId !== null && (! $rateLine || ! $rateLine->isPriced() || $rateLine->productId !== $id))) {
                     $this->step = 'media';
-                    throw \Illuminate\Validation\ValidationException::withMessages(['media' => 'Remove unavailable media before submitting.']);
+                    throw ValidationException::withMessages(['media' => 'Remove unavailable media before submitting.']);
                 }
 
                 $lines[] = [
@@ -295,7 +297,7 @@ class QuoteBuilder extends Component
         $this->step = 'media';
         $this->validate([
             'addons' => 'array',
-            'addons.*' => ['string', 'distinct', \Illuminate\Validation\Rule::in(array_keys($this->serviceOptions()))],
+            'addons.*' => ['string', 'distinct', Rule::in(array_keys($this->serviceOptions()))],
         ]);
 
         $this->step = 'details';

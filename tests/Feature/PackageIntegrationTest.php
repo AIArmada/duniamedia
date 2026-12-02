@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use AIArmada\Addressing\Models\Address;
+use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use App\Features\Identity\Actions\CreatePartyWithContact;
 use App\Features\Locations\Models\Location;
 use Illuminate\Foundation\Testing\RefreshDatabase;

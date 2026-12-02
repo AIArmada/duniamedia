@@ -2,11 +2,12 @@
 
 namespace Tests\Feature;
 
-use AIArmada\Cart\Models\CartModel;
+use AIArmada\Cart\Features\LiveCart\Models\CartModel;
 use App\Features\Identity\Models\Party;
 use App\Features\Sales\EntryPoints\Livewire\CampaignPlanBuilder;
 use App\Features\Sales\EntryPoints\Livewire\CampaignPlans;
 use App\Features\Sales\EntryPoints\Livewire\QuoteBuilder;
+use App\Features\Sales\Models\Enquiry;
 use App\Features\Sales\Support\CampaignPlans as PlanService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -133,7 +134,7 @@ class CampaignPlansTest extends TestCase
 
         $this->assertDatabaseHas('quotes', ['status' => 'requested', 'subtotal_amount' => 3000]);
         $this->assertDatabaseHas('quote_lines', ['product_id' => $offering->id, 'quantity' => 3, 'unit_price' => 1000, 'line_total' => 3000]);
-        $enquiry = \App\Features\Sales\Models\Enquiry::query()->firstOrFail();
+        $enquiry = Enquiry::query()->firstOrFail();
         $this->assertSame(30000, $enquiry->metadata['campaign']['discount_minor']);
         $this->assertSame(270000, $enquiry->metadata['campaign']['total_minor']);
         $this->assertNotNull($plan->fresh()->checked_out_at);

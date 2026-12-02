@@ -2,6 +2,12 @@
 
 declare(strict_types=1);
 
+use AIArmada\Tax\Countries\Systems\BoliviaTaxSystem;
+use AIArmada\Tax\Countries\Systems\CanadaTaxSystem;
+use AIArmada\Tax\Countries\Systems\IndiaTaxSystem;
+use AIArmada\Tax\Countries\Systems\MalaysiaTaxSystem;
+use AIArmada\Tax\Countries\Systems\UnitedStatesTaxSystem;
+
 $tablePrefix = (string) env('TAX_TABLE_PREFIX', env('COMMERCE_TABLE_PREFIX', ''));
 
 return [
@@ -11,12 +17,12 @@ return [
     |--------------------------------------------------------------------------
     */
     'database' => [
-        'json_column_type' => env('TAX_JSON_COLUMN_TYPE', 'jsonb'),
         'tables' => [
-            'tax_zones' => $tablePrefix . 'tax_zones',
-            'tax_rates' => $tablePrefix . 'tax_rates',
-            'tax_classes' => $tablePrefix . 'tax_classes',
-            'tax_exemptions' => $tablePrefix . 'tax_exemptions',
+            'tax_zones' => $tablePrefix.'tax_zones',
+            'tax_zone_areas' => $tablePrefix.'tax_zone_areas',
+            'tax_rates' => $tablePrefix.'tax_rates',
+            'tax_classes' => $tablePrefix.'tax_classes',
+            'tax_exemptions' => $tablePrefix.'tax_exemptions',
         ],
         'table_prefix' => $tablePrefix,
     ],
@@ -35,17 +41,39 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Country tax systems
+    |--------------------------------------------------------------------------
+    */
+    'countries' => [
+        'use_system_defaults' => env('TAX_USE_COUNTRY_DEFAULTS', true),
+        'seller_country' => env('TAX_SELLER_COUNTRY', 'MY'),
+        'systems' => [
+            MalaysiaTaxSystem::class,
+            BoliviaTaxSystem::class,
+            CanadaTaxSystem::class,
+            IndiaTaxSystem::class,
+            UnitedStatesTaxSystem::class,
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Owner scoping
+    |--------------------------------------------------------------------------
+    */
+    'owner' => [
+        'enabled' => env('TAX_OWNER_ENABLED', false),
+        'include_global' => env('TAX_OWNER_INCLUDE_GLOBAL', false),
+        'auto_assign_on_create' => env('TAX_OWNER_AUTO_ASSIGN', true),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Features
     |--------------------------------------------------------------------------
     */
     'features' => [
         'enabled' => env('TAX_ENABLED', true),
-
-        'owner' => [
-            'enabled' => env('TAX_OWNER_ENABLED', false),
-            'include_global' => false,
-            'auto_assign_on_create' => env('TAX_OWNER_AUTO_ASSIGN', true),
-        ],
 
         'zone_resolution' => [
             'use_customer_address' => true,
@@ -56,6 +84,10 @@ return [
 
         'exemptions' => [
             'enabled' => true,
+            'entities' => [
+                'AIArmada\\Customers\\Models\\Customer' => ['label' => 'Customer'],
+                'AIArmada\\Customers\\Features\\Segmentation\\Models\\CustomerGroup' => ['label' => 'Customer Group'],
+            ],
         ],
     ],
 ];

@@ -5,12 +5,17 @@ declare(strict_types=1);
 namespace App\Features\Sales\Persistence;
 
 use AIArmada\Cart\Facades\Cart;
-use AIArmada\Cart\Models\CartModel;
+use AIArmada\Cart\Features\LiveCart\Actions\MarkCartConverted;
+use AIArmada\Cart\Features\LiveCart\Models\CartModel;
 use AIArmada\Products\Models\Product;
 use Illuminate\Support\Str;
 
 final readonly class WriteCampaignPlan
 {
+    public function __construct(
+        private MarkCartConverted $markCartConverted,
+    ) {}
+
     /**
      * @param  array<string, mixed>  $metadata
      */
@@ -66,7 +71,7 @@ final readonly class WriteCampaignPlan
 
     public function markConverted(CartModel $plan): void
     {
-        $plan->markAsConverted();
+        $this->markCartConverted->execute($plan);
     }
 
     public function delete(CartModel $plan): void

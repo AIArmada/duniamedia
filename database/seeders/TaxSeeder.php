@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Tax\Models\TaxClass;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
@@ -15,8 +16,7 @@ class TaxSeeder extends Seeder
             ['code' => 'MY'],
             [
                 'name' => 'Malaysia',
-                'type' => 'country',
-                'countries' => ['MY'],
+                'country_id' => AddressCountry::query()->where('iso2', 'MY')->value('id'),
                 'is_default' => true,
                 'is_active' => true,
             ],
