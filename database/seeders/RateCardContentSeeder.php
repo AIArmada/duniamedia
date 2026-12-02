@@ -241,18 +241,17 @@ class RateCardContentSeeder extends Seeder
 
         $map = [];
 
-        foreach ($data['shared_sections'] ?? [] as &$section) {
-            $map[$section['key']] = &$section;
+        foreach (array_keys($data['shared_sections'] ?? []) as $index) {
+            $key = $data['shared_sections'][$index]['key'];
+            $map[$key] = &$data['shared_sections'][$index];
         }
-        unset($section);
 
-        foreach ($data['channels'] as &$channel) {
-            foreach ($channel['sections'] ?? [] as &$section) {
-                $map[$section['key']] = &$section;
+        foreach ($data['channels'] as $channelIndex => $channel) {
+            foreach (array_keys($channel['sections'] ?? []) as $index) {
+                $key = $channel['sections'][$index]['key'];
+                $map[$key] = &$data['channels'][$channelIndex]['sections'][$index];
             }
-            unset($section);
         }
-        unset($channel);
 
         foreach ($supplements as $supplement) {
             $key = (string) ($supplement['key'] ?? '');
@@ -268,6 +267,7 @@ class RateCardContentSeeder extends Seeder
             }
 
             $data['shared_sections'][] = $supplement;
+            $map[$key] = &$data['shared_sections'][array_key_last($data['shared_sections'])];
         }
 
         return $data;
@@ -316,7 +316,8 @@ class RateCardContentSeeder extends Seeder
     {
         $path = (string) $asset['path'];
 
-        if (! is_file(public_path($path))) {
+        $absolutePath = public_path($path);
+        if (! is_file($absolutePath)) {
             throw new RuntimeException("Rate-card asset is missing: {$path}");
         }
 
@@ -330,6 +331,11 @@ class RateCardContentSeeder extends Seeder
             'caption' => $asset['caption'] ?? null,
             'width' => (int) ($asset['width'] ?? 0),
             'height' => (int) ($asset['height'] ?? 0),
+            'source_url' => $asset['source_url'] ?? null,
+            'source_label' => $asset['source_label'] ?? null,
+            'credit' => $asset['credit'] ?? null,
+            'is_illustrative' => (bool) ($asset['is_illustrative'] ?? false),
+            'bytes' => (int) filesize($absolutePath),
             'sort_order' => $asset['sort_order'] ?? $index,
             'created_at' => now(),
             'updated_at' => now(),

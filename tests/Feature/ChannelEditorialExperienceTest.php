@@ -8,6 +8,8 @@ use AIArmada\Products\Models\Product;
 use App\Features\Catalog\Models\MediaProperty;
 use App\Features\Catalog\Models\MediaProfile;
 use App\Features\Catalog\Models\RateCardSection;
+use App\Features\Catalog\Persistence\WriteRateCardAssets;
+use App\Features\Catalog\Persistence\WriteRateCardEntries;
 use App\Features\Catalog\Support\ChannelEditorial;
 use App\Features\Catalog\Support\MediaBrandTheme;
 use App\Features\Catalog\Support\MediaDirectory;
@@ -130,6 +132,24 @@ class ChannelEditorialExperienceTest extends TestCase
         }
 
         $this->get('/media/channels/unknown-channel')->assertNotFound();
+    }
+
+    public function test_product_scoped_rate_card_writers_reject_rows_for_another_product(): void
+    {
+        $product = $this->createMediaOffer();
+        $other = $this->createMediaOffer();
+
+        foreach ([WriteRateCardAssets::class, WriteRateCardEntries::class] as $writer) {
+            try {
+                app($writer)->replaceForProduct($product, [['product_id' => $other->id]]);
+                $this->fail('A product-scoped replacement must reject foreign rows.');
+            } catch (\InvalidArgumentException $exception) {
+                $this->assertStringContainsString('must belong to the product being replaced', $exception->getMessage());
+            }
+        }
+
+        $this->assertDatabaseCount('rate_card_assets', 0);
+        $this->assertDatabaseCount('rate_card_entries', 0);
     }
 
     public function test_channels_without_associated_inventory_do_not_inherit_unrelated_group_rates(): void
