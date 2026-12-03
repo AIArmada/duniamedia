@@ -46,6 +46,19 @@ final readonly class ListInventoryWindows implements ListsInventoryWindows
         return $window === null ? null : $this->label($window);
     }
 
+    public function belongsToPlacement(string $windowId, string $placementId): bool
+    {
+        if (! Str::isUuid($windowId) || ! Str::isUuid($placementId)) {
+            return false;
+        }
+
+        return InventoryWindow::query()
+            ->join('inventory_pools', 'inventory_pools.id', '=', 'inventory_windows.pool_id')
+            ->where('inventory_windows.id', $windowId)
+            ->where('inventory_pools.placement_id', $placementId)
+            ->exists();
+    }
+
     private function label(InventoryWindow $window): string
     {
         return $window->getAttribute('starts_at')->format('Y-m-d').' -> '.$window->getAttribute('ends_at')->format('Y-m-d');

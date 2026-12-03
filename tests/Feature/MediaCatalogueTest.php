@@ -6,6 +6,7 @@ use AIArmada\Pricing\Models\PriceList;
 use AIArmada\Products\Enums\ProductStatus;
 use AIArmada\Products\Enums\ProductVisibility;
 use AIArmada\Products\Models\Product;
+use App\Features\Catalog\Actions\SaveMediaProfile;
 use App\Features\Catalog\Api\PresentsMedia;
 use App\Features\Catalog\Api\ResolvesMediaProfiles;
 use App\Features\Catalog\Models\MediaProfile;
@@ -14,6 +15,7 @@ use App\Features\Catalog\Models\RateCardNote;
 use App\Features\Catalog\Models\RateCardSection;
 use App\Features\Catalog\Models\MediaProperty;
 use App\Features\Catalog\Persistence\WriteDeckChannels;
+use App\Features\Catalog\Persistence\WriteMediaProfiles;
 use App\Features\Catalog\Persistence\WriteRateCardBlocks;
 use App\Features\Catalog\Persistence\WriteRateCardSections;
 use App\Features\Catalog\Support\MediaDirectory;
@@ -21,6 +23,8 @@ use App\Features\Catalog\Support\RateCardPresenter;
 use App\Features\Identity\Api\ResolvesParties;
 use App\Features\Creators\Models\CreatorProfile;
 use App\Features\Identity\Models\Party;
+use App\Features\Inventory\Models\InventoryPool;
+use App\Features\Inventory\Models\InventoryWindow;
 use Database\Seeders\MediaCatalogueSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -67,6 +71,55 @@ class MediaCatalogueTest extends TestCase
         $this->assertSame(0, $product->price);
         $this->assertSame('30s spot', $product->mediaProfile->unit_code);
         $this->assertSame('100.00', $product->mediaProfile->price_from);
+    }
+
+    public function test_media_profile_writes_validate_inventory_placement_assignments(): void
+    {
+        $product = $this->createMediaOffer();
+        $placementId = (string) \Illuminate\Support\Str::uuid7();
+        $otherPlacementId = (string) \Illuminate\Support\Str::uuid7();
+        $pool = InventoryPool::query()->create([
+            'placement_id' => $placementId,
+            'unit_code' => 'spot',
+            'capacity_model' => 'quantity',
+        ]);
+        $window = InventoryWindow::query()->create([
+            'pool_id' => $pool->id,
+            'starts_at' => now(),
+            'ends_at' => now()->addMonth(),
+            'capacity' => 3,
+        ]);
+
+        $profile = app(SaveMediaProfile::class)->handle($product->id, [
+            'placement_id' => $placementId,
+            'inventory_window_id' => $window->id,
+        ]);
+
+        foreach ([
+            fn () => app(SaveMediaProfile::class)->handle($product->id, ['placement_id' => $otherPlacementId]),
+            fn () => app(WriteMediaProfiles::class)->update($profile, ['placement_id' => null]),
+            fn () => app(WriteMediaProfiles::class)->upsert(['product_id' => $product->id], ['inventory_window_id' => 'invalid']),
+        ] as $mutation) {
+            try {
+                $mutation();
+                $this->fail('Invalid inventory assignments must not be persisted.');
+            } catch (\InvalidArgumentException $exception) {
+                $this->assertSame('A media profile inventory window must belong to its placement.', $exception->getMessage());
+            }
+
+            $this->assertDatabaseHas('media_profiles', [
+                'product_id' => $product->id,
+                'placement_id' => $placementId,
+                'inventory_window_id' => $window->id,
+            ]);
+        }
+
+        app(WriteMediaProfiles::class)->update($profile, ['placement_id' => $otherPlacementId, 'inventory_window_id' => null]);
+        $this->assertDatabaseHas('media_profiles', [
+            'product_id' => $product->id,
+            'placement_id' => $otherPlacementId,
+            'inventory_window_id' => null,
+        ]);
     }
 
     public function test_public_deck_metadata_excludes_private_channels_and_their_assets(): void

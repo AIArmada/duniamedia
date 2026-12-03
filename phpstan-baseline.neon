@@ -51,12 +51,6 @@ parameters:
 			path: app/Features/Catalog/Persistence/WriteMediaGroups.php
 
 		-
-			message: '#^Method App\\Features\\Catalog\\Persistence\\WriteMediaProfiles\:\:update\(\) should return App\\Features\\Catalog\\Models\\MediaProfile but returns Illuminate\\Database\\Eloquent\\Model\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Features/Catalog/Persistence/WriteMediaProfiles.php
-
-		-
 			message: '#^Method App\\Features\\Catalog\\Persistence\\WriteMediaProperties\:\:update\(\) should return App\\Features\\Catalog\\Models\\MediaProperty but returns Illuminate\\Database\\Eloquent\\Model\.$#'
 			identifier: return.type
 			count: 1

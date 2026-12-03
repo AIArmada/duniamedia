@@ -15,4 +15,6 @@ interface ListsInventoryWindows
     public function searchOptions(string $search): array;
 
     public function optionLabel(string $id): ?string;
+
+    public function belongsToPlacement(string $windowId, string $placementId): bool;
 }
