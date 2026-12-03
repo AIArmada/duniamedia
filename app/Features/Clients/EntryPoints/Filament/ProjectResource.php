@@ -7,7 +7,9 @@ namespace App\Features\Clients\EntryPoints\Filament;
 use App\Features\Clients\EntryPoints\Filament\ProjectResource\Pages;
 use App\Features\Clients\Models\Project;
 use App\Features\Identity\Api\ListsParties;
+use App\Features\Identity\Api\ResolvesParties;
 use App\Shared\Filament\HasResourcePermissions;
+use App\Shared\Filament\PageRecordLabels;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\DateTimePicker;
@@ -19,6 +21,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class ProjectResource extends Resource
 {
@@ -37,7 +40,7 @@ class ProjectResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
-            Select::make('client_party_id')->options(fn (): array => app(ListsParties::class)->options())->searchable(),
+            Select::make('client_party_id')->searchable()->getSearchResultsUsing(fn (string $search): array => app(ListsParties::class)->searchOptions($search))->getOptionLabelUsing(fn (mixed $value): ?string => is_string($value) ? app(ListsParties::class)->optionLabel($value) : null),
             TextInput::make('project_name')->required()->maxLength(255),
             TextInput::make('project_code')->required()->maxLength(255),
             TextInput::make('slug')->required()->maxLength(255),
@@ -57,7 +60,9 @@ class ProjectResource extends Resource
     {
         return $table->columns([
             TextColumn::make('project_name')->sortable()->searchable(),
-            TextColumn::make('client.display_name')->label('Client')->sortable()->searchable(),
+            TextColumn::make('client_party_id')->label('Client')
+                ->state(PageRecordLabels::using('client_party_id', fn (string ...$ids): array => app(ResolvesParties::class)->displayNamesByIds(...$ids), '—'))
+                ->searchable(query: fn (Builder $query, string $search): Builder => $query->whereIn('client_party_id', app(ResolvesParties::class)->searchIds('%'.$search.'%'))),
             TextColumn::make('category')->sortable()->searchable(),
             TextColumn::make('status')->sortable()->searchable(),
             TextColumn::make('sort_order')->sortable(),

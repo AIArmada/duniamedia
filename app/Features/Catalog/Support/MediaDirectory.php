@@ -245,14 +245,8 @@ class MediaDirectory
             ->first();
     }
 
-    public static function channelData(string $slug): ?array
+    public static function channelData(MediaProperty $property): array
     {
-        $property = self::propertyBySlug($slug);
-
-        if ($property === null) {
-            return null;
-        }
-
         $owner = $property->owner_party_id === null
             ? null
             : (app(ResolvesParties::class)->summariesByIds($property->owner_party_id)[$property->owner_party_id] ?? null);
@@ -261,7 +255,7 @@ class MediaDirectory
         $ownerName = $owner === null ? 'Media owner' : $owner->displayName;
         $catalogueOwner = self::owner($ownerSlug);
         $catalogueChannel = collect($catalogueOwner['channels'] ?? [])->first(
-            fn (array $channel): bool => self::mediaKey($ownerSlug, $channel['slug']) === $slug,
+            fn (array $channel): bool => self::mediaKey($ownerSlug, $channel['slug']) === $property->slug,
         );
 
         return [
@@ -310,9 +304,11 @@ class MediaDirectory
     {
         $products = collect();
 
-        foreach ($property->decks()->with('product.mediaProfile')->get() as $profile) {
-            $product = $profile->product;
-            if ($product->status->value === 'active') {
+        foreach ($property->decks()->whereHas('product', fn ($query) => $query->where('status', 'active'))->with(['product.media', 'placement'])->get() as $profile) {
+            $product = $profile->getRelation('product');
+
+            if ($product instanceof Product && $product->status->value === 'active') {
+                $product->setRelation('mediaProfile', $profile);
                 $products->put($product->id, $product);
             }
         }
@@ -338,6 +334,7 @@ class MediaDirectory
         return MediaProperty::query()
             ->where('owner_party_id', $ownerId)
             ->where('is_public', true)
+            ->with('media')
             ->orderBy('sort_order')
             ->get();
     }
@@ -368,8 +365,8 @@ class MediaDirectory
 
         $offerings = Product::query()
             ->where('status', 'active')
-            ->whereHas('mediaProfile')
-            ->with('mediaProfile.placement')
+            ->whereIn('id', MediaProfile::query()->select('product_id'))
+            ->with('media')
             ->where(function ($query) use ($slugs, $ownerId): void {
                 $query->whereIn('slug', $slugs);
 
@@ -378,10 +375,25 @@ class MediaDirectory
                 }
             })
             ->orderBy('name')
+            ->orderBy('id')
             ->get();
 
+        if ($offerings->isEmpty()) {
+            return collect();
+        }
+
+        $profiles = MediaProfile::query()
+            ->whereIn('product_id', $offerings->modelKeys())
+            ->with('placement')
+            ->get()
+            ->keyBy('product_id');
+
         return $offerings
-            ->map(fn (Product $product) => new MediaOffer($product))
+            ->map(function (Product $product) use ($profiles): MediaOffer {
+                $product->setRelation('mediaProfile', $profiles->get($product->id));
+
+                return new MediaOffer($product);
+            })
             ->values();
     }
 

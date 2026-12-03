@@ -22,4 +22,9 @@ interface ListsCreators
      * @return list<CreatorSummary>
      */
     public function active(int $limit = 12): array;
+
+    /** @return array<string, string> */
+    public function searchOptions(string $search): array;
+
+    public function optionLabel(string $id): ?string;
 }

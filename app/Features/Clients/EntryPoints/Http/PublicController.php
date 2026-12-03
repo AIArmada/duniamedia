@@ -98,10 +98,16 @@ class PublicController extends Controller
     public function work()
     {
         $clients = $this->clientParties();
-        $campaigns = Campaign::query()->published()->get();
+        $campaigns = Campaign::query()
+            ->published()
+            ->select(['client_party_id', 'medium'])
+            ->selectRaw('COUNT(*) AS campaign_count')
+            ->groupBy('client_party_id', 'medium')
+            ->toBase()
+            ->get();
         $campaignClients = $this->parties($campaigns->pluck('client_party_id')->filter()->unique()->all());
-        $campaignCounts = $campaigns->groupBy(fn (Campaign $campaign): string => $campaignClients[$campaign->client_party_id]->slug ?? 'unknown')
-            ->map(fn ($group): int => $group->count());
+        $campaignCounts = $campaigns->groupBy(fn ($campaign): string => $campaignClients[$campaign->client_party_id]->slug ?? 'unknown')
+            ->map(fn ($group): int => (int) $group->sum('campaign_count'));
 
         return view('pages.work', [
             'pageTitle' => 'Our Work — Clients & Campaigns | Dunia Media',
@@ -112,7 +118,7 @@ class PublicController extends Controller
             'media' => ClientWork::media(),
             'stats' => [
                 'clients' => $clients->count(),
-                'campaigns' => $campaigns->count(),
+                'campaigns' => (int) $campaigns->sum('campaign_count'),
                 'mediums' => $campaigns->pluck('medium')->filter()->unique()->count(),
             ],
         ]);

@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace App\Features\Catalog\Actions;
 
 use App\Features\Catalog\Models\MediaProfile;
+use App\Features\Catalog\Persistence\WriteMediaProfiles;
 use Illuminate\Support\Arr;
 
 final readonly class SaveMediaProfile
 {
+    public function __construct(private WriteMediaProfiles $profiles) {}
+
     /**
      * @param  array<string, mixed>  $attributes
      */
@@ -21,8 +24,6 @@ final readonly class SaveMediaProfile
         $profile->fill($attributes);
         $profile->sort_order ??= 0;
         $profile->show_rate_card ??= true;
-        $profile->save();
-
-        return $profile;
+        return $this->profiles->save($profile);
     }
 }

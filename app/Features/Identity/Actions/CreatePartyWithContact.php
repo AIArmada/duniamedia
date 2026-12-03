@@ -37,7 +37,7 @@ final readonly class CreatePartyWithContact
                 'person_id' => $company !== '' ? null : $person->id,
                 'party_type' => $company !== '' ? 'organization' : 'individual',
                 'display_name' => $displayName,
-                'slug' => $this->uniqueSlug($displayName),
+                'slug' => $this->intakeSlug($displayName),
                 'status' => 'active',
             ]);
 
@@ -51,7 +51,7 @@ final readonly class CreatePartyWithContact
                     'person_id' => $person->id,
                     'party_type' => 'individual',
                     'display_name' => $name,
-                    'slug' => $this->uniqueSlug($name),
+                    'slug' => $this->intakeSlug($name),
                     'status' => 'active',
                 ]);
 
@@ -90,17 +90,10 @@ final readonly class CreatePartyWithContact
         }
     }
 
-    private function uniqueSlug(string $name): string
+    private function intakeSlug(string $name): string
     {
-        $base = Str::slug($name) ?: 'party';
-        $slug = $base;
-        $suffix = 2;
+        $base = Str::limit(Str::slug($name) ?: 'party', 210, '');
 
-        while (Party::query()->where('slug', $slug)->exists()) {
-            $slug = $base.'-'.$suffix;
-            $suffix++;
-        }
-
-        return $slug;
+        return 'intake-'.$base.'-'.Str::uuid7();
     }
 }

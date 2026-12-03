@@ -7,9 +7,6 @@
     ],
     "table:inventory_windows": [
       "App\\Features\\Inventory\\Persistence\\WriteInventoryWindows"
-    ],
-    "table:capacity_pools": [
-      "App\\Features\\Inventory\\Actions\\EnsureCapacityPool"
     ]
   },
   "extensions": {}

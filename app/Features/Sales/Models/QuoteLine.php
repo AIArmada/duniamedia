@@ -27,6 +27,7 @@ class QuoteLine extends BaseModel
         return $this->belongsTo(Quote::class);
     }
 
+    /** @return BelongsTo<Product, $this> */
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);

@@ -9,6 +9,7 @@ use App\Features\Catalog\Api\PresentsMedia;
 use App\Features\Sales\Api\CampaignPlanReceipt;
 use App\Features\Sales\Api\CreatesCampaignPlans;
 use App\Features\Sales\Support\CampaignPlans;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 final readonly class CreateCampaignPlanFromMix implements CreatesCampaignPlans
@@ -28,40 +29,37 @@ final readonly class CreateCampaignPlanFromMix implements CreatesCampaignPlans
         $selection = [];
 
         foreach ($items as $item) {
-            $productId = $item['product_id'];
-            $quantity = max(1, (int) ($item['quantity'] ?? 1));
-
-            if ($productId === '' || ! $this->media->contains($productId)) {
-                continue;
-            }
-
-            $selection[$productId] = $quantity;
+            $selection[$item['product_id']] = max(1, (int) ($item['quantity'] ?? 1));
         }
+
+        $views = collect($this->media->views(array_keys($selection)))->keyBy('id');
+        if ($views->isEmpty()) {
+            throw new InvalidArgumentException('A campaign plan requires at least one active catalogue offering.');
+        }
+
+        $products = Product::query()->whereKey($views->keys()->all())->get()->keyBy('id');
+        $selection = array_intersect_key($selection, $views->all(), $products->all());
 
         if ($selection === []) {
             throw new InvalidArgumentException('A campaign plan requires at least one active catalogue offering.');
         }
 
-        $plan = $this->plans->create($name, $metadata);
+        return DB::transaction(function () use ($name, $metadata, $selection, $products, $views, $discount): CampaignPlanReceipt {
+            $plan = $this->plans->create($name, $metadata);
 
-        foreach ($selection as $productId => $quantity) {
-            $product = Product::query()->find($productId);
-
-            if ($product === null) {
-                continue;
+            foreach ($selection as $productId => $quantity) {
+                $this->plans->addPresentedOffering($plan, $products[$productId], $views[$productId], $quantity);
             }
 
-            $this->plans->addOffering($plan, $product, $quantity);
-        }
+            if ($discount !== null && $discount['name'] !== '') {
+                $this->plans->applyDiscount($plan, $discount['name'], $discount['value']);
+            }
 
-        if ($discount !== null && $discount['name'] !== '') {
-            $this->plans->applyDiscount($plan, $discount['name'], $discount['value']);
-        }
-
-        return new CampaignPlanReceipt(
-            instance: $plan->instance,
-            name: (string) $plan->getMetadataValue('name', $name),
-            itemCount: count($selection),
-        );
+            return new CampaignPlanReceipt(
+                instance: $plan->instance,
+                name: (string) $plan->getMetadataValue('name', $name),
+                itemCount: count($selection),
+            );
+        });
     }
 }

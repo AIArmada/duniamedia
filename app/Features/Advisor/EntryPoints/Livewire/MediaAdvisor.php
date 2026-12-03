@@ -16,12 +16,15 @@ use App\Features\Advisor\Models\AdvisorSession;
 use App\Features\Catalog\Api\MediaOfferView;
 use App\Features\Catalog\Api\PresentsMedia;
 use App\Features\Clients\Api\ListsServices;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 class MediaAdvisor extends Component
 {
+    #[Locked]
     public ?string $token = null;
 
+    #[Locked]
     public ?string $sessionId = null;
 
     public bool $generated = false;
@@ -99,6 +102,7 @@ class MediaAdvisor extends Component
 
     public bool $consent = false;
 
+    #[Locked]
     public bool $submitted = false;
 
     public ?string $planInstance = null;
@@ -329,6 +333,10 @@ class MediaAdvisor extends Component
 
     public function submit(SubmitAdvisorBrief $action): void
     {
+        if ($this->submitted) {
+            return;
+        }
+
         $data = $this->validate([
             'requesterName' => 'required|string|max:120',
             'requesterEmail' => 'required|email|max:255',
@@ -546,11 +554,11 @@ class MediaAdvisor extends Component
 
     private function currentSession(): ?AdvisorSession
     {
-        if ($this->sessionId === null) {
+        if ($this->sessionId === null || $this->token === null) {
             return null;
         }
 
-        return AdvisorSession::query()->find($this->sessionId);
+        return AdvisorSession::query()->where('share_token', $this->token)->find($this->sessionId);
     }
 
     private function sessionIdentifier(): string

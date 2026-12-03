@@ -6,6 +6,7 @@ namespace App\Features\Catalog\Models;
 
 use AIArmada\Products\Models\Product;
 use App\Shared\Models\BaseModel;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
@@ -47,6 +48,19 @@ class RateCardEntry extends BaseModel
             'is_package' => 'boolean',
             'is_plan_selectable' => 'boolean',
         ];
+    }
+
+    /**
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopePubliclyListed(Builder $query): Builder
+    {
+        return $query->whereHas('rateSection', fn (Builder $section) => $section
+            ->whereColumn('rate_card_sections.product_id', 'rate_card_entries.product_id')
+            ->where('key', '!=', RateCardSection::MEDIA_VALUE_KEY)
+            ->whereHas('product', fn (Builder $product) => $product->where('status', 'active'))
+            ->whereHas('channels', fn (Builder $channel) => $channel->where('is_public', true)));
     }
 
     public function rateSection(): BelongsTo

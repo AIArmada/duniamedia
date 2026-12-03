@@ -12,7 +12,9 @@ use App\Features\Catalog\Persistence\WriteRateCardBlocks;
 use App\Features\Catalog\Persistence\WriteRateCardEntries;
 use App\Features\Catalog\Persistence\WriteRateCardSections;
 use App\Features\Identity\Persistence\WriteParties;
+use Database\Seeders\Support\RateCardSupplements;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
 
@@ -26,8 +28,6 @@ class RateCardContentSeeder extends Seeder
             return;
         }
 
-        $products = Product::query()->pluck('id', 'slug')->all();
-        $profiles = MediaProfile::query()->pluck('id', 'product_id')->all();
         $parties = app(WriteParties::class);
         $properties = app(WriteMediaProperties::class);
         $mediaProfiles = app(WriteMediaProfiles::class);
@@ -50,7 +50,7 @@ class RateCardContentSeeder extends Seeder
                 throw new RuntimeException("Invalid rate-card content file: {$file}");
             }
 
-            $data = $this->mergeSupplements($data, $supplements[$data['slug']] ?? []);
+            $data = RateCardSupplements::merge($data, $supplements[$data['slug']] ?? []);
 
             $product = Product::query()->where('slug', $data['slug'])->first();
 
@@ -70,148 +70,149 @@ class RateCardContentSeeder extends Seeder
                 continue;
             }
 
-            $channelIds = [];
-            $channelBySlug = [];
+            DB::transaction(function () use ($product, $profile, $data, $parties, $properties, $mediaProfiles, $deckChannels, $sections, $entries, $assets, $blocks, &$counts): void {
+                $channelIds = [];
+                $channelBySlug = [];
 
-            foreach ($data['channels'] ?? [] as $index => $channel) {
-                $owner = $parties->findBySlug((string) $channel['owner'])
-                    ?? $parties->party(
-                        ['slug' => (string) $channel['owner']],
+                foreach ($data['channels'] ?? [] as $index => $channel) {
+                    $owner = $parties->findBySlug((string) $channel['owner'])
+                        ?? $parties->party(
+                            ['slug' => (string) $channel['owner']],
+                            [
+                                'party_type' => 'organization',
+                                'display_name' => Str::headline((string) $channel['owner']),
+                                'status' => 'active',
+                            ],
+                        );
+
+                    $property = $properties->upsert(
+                        ['slug' => $channel['slug']],
                         [
-                            'party_type' => 'organization',
-                            'display_name' => Str::headline((string) $channel['owner']),
+                            'owner_party_id' => $owner->id,
+                            'property_type' => 'channel',
+                            'name' => $channel['name'],
                             'status' => 'active',
+                            'description' => $channel['description'] ?? null,
+                            'medium' => $channel['medium'] ?? $data['medium'] ?? null,
+                            'category' => $channel['category'] ?? $channel['medium'] ?? 'Channel',
+                            'audience' => $channel['audience'] ?? null,
+                            'stats' => ($channel['stats'] ?? []) ?: null,
+                            'hero_path' => $channel['hero'] ?? $data['hero'] ?? null,
+                            'is_public' => true,
+                            'sort_order' => $index,
                         ],
                     );
 
-                $property = $properties->upsert(
-                    ['slug' => $channel['slug']],
-                    [
-                        'owner_party_id' => $owner->id,
-                        'property_type' => 'channel',
-                        'name' => $channel['name'],
-                        'status' => 'active',
-                        'description' => $channel['description'] ?? null,
-                        'medium' => $channel['medium'] ?? $data['medium'] ?? null,
-                        'category' => $channel['category'] ?? $channel['medium'] ?? 'Channel',
-                        'audience' => $channel['audience'] ?? null,
-                        'stats' => ($channel['stats'] ?? []) ?: null,
-                        'hero_path' => $channel['hero'] ?? $data['hero'] ?? null,
-                        'is_public' => true,
-                        'sort_order' => $index,
-                    ],
-                );
-
-                $channelIds[] = $property->id;
-                $channelBySlug[$channel['slug']] = $property;
-                $counts['channels']++;
-            }
-
-            if ($channelIds === []) {
-                throw new RuntimeException("Rate-card content has no channels: {$data['slug']}");
-            }
-
-            $mediaProfiles->update($profile, [
-                'validity' => $data['validity'] ?? null,
-                'terms' => $data['terms'] ?? $profile->terms,
-                'stats' => ($data['stats'] ?? []) ?: null,
-                'highlights' => $data['highlights'] ?? null,
-            ]);
-
-            $deckChannels->replace($profile, $channelIds);
-
-            $sectionRows = [];
-            $sectionItems = [];
-
-            $appendSection = function (array $section, array $defaultChannels) use (&$sectionRows, &$sectionItems): void {
-                $key = (string) $section['key'];
-
-                if (isset($sectionItems[$key])) {
-                    throw new RuntimeException("Duplicate rate-card section key: {$key}");
+                    $channelIds[] = $property->id;
+                    $channelBySlug[$channel['slug']] = $property;
+                    $counts['channels']++;
                 }
 
-                $sectionRows[] = [
-                    'key' => $key,
-                    'title' => $section['title'] ?? $key,
-                    'intro' => $section['intro'] ?? null,
-                    'medium' => $section['medium'] ?? null,
-                    'channels' => $section['channels'] ?? $defaultChannels,
-                ];
-                $sectionItems[$key] = $section['items'] ?? [];
-            };
-
-            foreach ($data['shared_sections'] ?? [] as $section) {
-                $appendSection($section, []);
-            }
-
-            foreach ($data['channels'] as $channel) {
-                foreach ($channel['sections'] ?? [] as $section) {
-                    $appendSection($section, [$channel['slug']]);
+                if ($channelIds === []) {
+                    throw new RuntimeException("Rate-card content has no channels: {$data['slug']}");
                 }
-            }
 
-            $entryRows = [];
-            $sectionModels = [];
+                $mediaProfiles->update($profile, [
+                    'validity' => $data['validity'] ?? null,
+                    'terms' => $data['terms'] ?? $profile->terms,
+                    'stats' => ($data['stats'] ?? []) ?: null,
+                    'highlights' => $data['highlights'] ?? null,
+                ]);
 
-            if ($sectionRows !== []) {
+                $deckChannels->replace($profile, $channelIds);
+
+                $sectionRows = [];
+                $sectionItems = [];
+
+                $appendSection = function (array $section, array $defaultChannels) use (&$sectionRows, &$sectionItems): void {
+                    $key = (string) $section['key'];
+
+                    if (isset($sectionItems[$key])) {
+                        throw new RuntimeException("Duplicate rate-card section key: {$key}");
+                    }
+
+                    $sectionRows[] = [
+                        'key' => $key,
+                        'title' => $section['title'] ?? $key,
+                        'intro' => $section['intro'] ?? null,
+                        'medium' => $section['medium'] ?? null,
+                        'channels' => $section['channels'] ?? $defaultChannels,
+                    ];
+                    $sectionItems[$key] = $section['items'] ?? [];
+                };
+
+                foreach ($data['shared_sections'] ?? [] as $section) {
+                    $appendSection($section, []);
+                }
+
+                foreach ($data['channels'] as $channel) {
+                    foreach ($channel['sections'] ?? [] as $section) {
+                        $appendSection($section, [$channel['slug']]);
+                    }
+                }
+
+                $entryRows = [];
                 $resolved = [];
 
-                foreach ($sectionRows as $index => $row) {
-                    $ids = [];
+                if ($sectionRows !== []) {
 
-                    foreach ($row['channels'] as $channelSlug) {
-                        if (! isset($channelBySlug[$channelSlug])) {
-                            throw new RuntimeException("Rate-card section {$row['key']} references unknown channel: {$channelSlug}");
+                    foreach ($sectionRows as $index => $row) {
+                        $ids = [];
+
+                        foreach ($row['channels'] as $channelSlug) {
+                            if (! isset($channelBySlug[$channelSlug])) {
+                                throw new RuntimeException("Rate-card section {$row['key']} references unknown channel: {$channelSlug}");
+                            }
+
+                            $ids[] = $channelBySlug[$channelSlug]->id;
                         }
 
-                        $ids[] = $channelBySlug[$channelSlug]->id;
-                    }
+                        if ($ids === []) {
+                            throw new RuntimeException("Rate-card section {$row['key']} has no channels.");
+                        }
 
-                    if ($ids === []) {
-                        throw new RuntimeException("Rate-card section {$row['key']} has no channels.");
+                        $resolved[] = [
+                            'key' => $row['key'],
+                            'title' => $row['title'],
+                            'intro' => $row['intro'],
+                            'medium' => $row['medium'],
+                            'channel_ids' => array_values(array_unique($ids)),
+                            'sort_order' => $index,
+                        ];
                     }
-
-                    $resolved[] = [
-                        'key' => $row['key'],
-                        'title' => $row['title'],
-                        'intro' => $row['intro'],
-                        'medium' => $row['medium'],
-                        'channel_ids' => array_values(array_unique($ids)),
-                        'sort_order' => $index,
-                    ];
                 }
 
                 $sectionModels = $sections->replaceForProduct($product, $resolved);
-            }
 
-            foreach ($sectionModels as $key => $section) {
-                foreach ($sectionItems[$key] as $index => $item) {
-                    $entryRows[] = $this->entryRow($product, $profile, $section->id, $item, $index, $data);
-                }
-            }
-
-            $counts['sections'] += count($sectionModels);
-            $counts['entries'] += $entries->replaceForProduct($product, $entryRows);
-            $counts['decks']++;
-
-            $assetRows = [];
-
-            foreach ($data['assets'] ?? [] as $index => $asset) {
-                $assetRows[] = $this->assetRow($product, null, $asset, $index);
-            }
-
-            foreach ($data['channels'] as $channel) {
-                $property = $channelBySlug[$channel['slug']];
-
-                foreach ($channel['assets'] ?? [] as $index => $asset) {
-                    $assetRows[] = $this->assetRow($product, $property->id, $asset, $index);
+                foreach ($sectionModels as $key => $section) {
+                    foreach ($sectionItems[$key] as $index => $item) {
+                        $entryRows[] = $this->entryRow($product, $profile, $section->id, $item, $index, $data);
+                    }
                 }
 
-                $blocks->replaceFor($property, $channel['blocks'] ?? []);
-            }
+                $counts['sections'] += count($sectionModels);
+                $counts['entries'] += $entries->replaceForProduct($product, $entryRows);
+                $counts['decks']++;
 
-            $counts['assets'] += $assets->replaceForProduct($product, $assetRows);
-            $blocks->replaceFor($product, $data['blocks'] ?? []);
+                $assetRows = [];
+
+                foreach ($data['assets'] ?? [] as $index => $asset) {
+                    $assetRows[] = $this->assetRow($product, null, $asset, $index);
+                }
+
+                foreach ($data['channels'] as $channel) {
+                    $property = $channelBySlug[$channel['slug']];
+
+                    foreach ($channel['assets'] ?? [] as $index => $asset) {
+                        $assetRows[] = $this->assetRow($product, $property->id, $asset, $index);
+                    }
+
+                    $blocks->replaceFor($property, $channel['blocks'] ?? []);
+                }
+
+                $counts['assets'] += $assets->replaceForProduct($product, $assetRows);
+                $blocks->replaceFor($product, $data['blocks'] ?? []);
+            });
         }
 
         $this->command?->info(sprintf(
@@ -226,51 +227,6 @@ class RateCardContentSeeder extends Seeder
         if ($counts['skipped'] > 0) {
             $this->command?->warn("Skipped {$counts['skipped']} rate-card content file(s) with no matching product or media profile.");
         }
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     * @param  list<array<string, mixed>>  $supplements
-     * @return array<string, mixed>
-     */
-    private function mergeSupplements(array $data, array $supplements): array
-    {
-        if ($supplements === []) {
-            return $data;
-        }
-
-        $map = [];
-
-        foreach ($data['shared_sections'] ?? [] as &$section) {
-            $map[$section['key']] = &$section;
-        }
-        unset($section);
-
-        foreach ($data['channels'] as &$channel) {
-            foreach ($channel['sections'] ?? [] as &$section) {
-                $map[$section['key']] = &$section;
-            }
-            unset($section);
-        }
-        unset($channel);
-
-        foreach ($supplements as $supplement) {
-            $key = (string) ($supplement['key'] ?? '');
-
-            if ($key === '') {
-                continue;
-            }
-
-            if (isset($map[$key])) {
-                $map[$key]['items'] = array_merge($map[$key]['items'] ?? [], $supplement['items'] ?? []);
-
-                continue;
-            }
-
-            $data['shared_sections'][] = $supplement;
-        }
-
-        return $data;
     }
 
     /**
@@ -316,7 +272,8 @@ class RateCardContentSeeder extends Seeder
     {
         $path = (string) $asset['path'];
 
-        if (! is_file(public_path($path))) {
+        $absolutePath = public_path($path);
+        if (! is_file($absolutePath)) {
             throw new RuntimeException("Rate-card asset is missing: {$path}");
         }
 
@@ -330,6 +287,11 @@ class RateCardContentSeeder extends Seeder
             'caption' => $asset['caption'] ?? null,
             'width' => (int) ($asset['width'] ?? 0),
             'height' => (int) ($asset['height'] ?? 0),
+            'source_url' => $asset['source_url'] ?? null,
+            'source_label' => $asset['source_label'] ?? null,
+            'credit' => $asset['credit'] ?? null,
+            'is_illustrative' => (bool) ($asset['is_illustrative'] ?? false),
+            'bytes' => (int) filesize($absolutePath),
             'sort_order' => $asset['sort_order'] ?? $index,
             'created_at' => now(),
             'updated_at' => now(),

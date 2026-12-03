@@ -10,12 +10,6 @@ parameters:
     excludePaths:
         analyse:
             - ../app/Features/*/Database/Migrations/*
-    ignoreErrors:
-        -
-            message: "#Relation 'mediaProfile' is not found in AIArmada\\\\Products\\\\Models\\\\Product model\\.#"
-            identifier: larastan.relationExistence
-            paths:
-                - ../app/Features/Catalog/*
     tmpDir: ../storage/framework/cache/architecture-phpstan
 
 services:

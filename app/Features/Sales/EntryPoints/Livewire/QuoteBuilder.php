@@ -9,6 +9,7 @@ use AIArmada\Products\Models\Product;
 use App\Features\Catalog\Api\PresentsMedia;
 use App\Features\Catalog\Api\PresentsRateLines;
 use App\Features\Catalog\Api\PricesMedia;
+use App\Features\Catalog\Api\RateLineView;
 use App\Features\Clients\Api\ListsServices;
 use App\Features\Identity\Api\ResolvesParties;
 use App\Features\Sales\Actions\RequestQuote;
@@ -88,7 +89,8 @@ class QuoteBuilder extends Component
     public function add(string $id): void
     {
         abort_if($this->reference !== null, 409);
-        abort_unless(app(PresentsMedia::class)->contains($id), 404);
+        $offer = app(PresentsMedia::class)->view($id);
+        abort_unless($offer !== null, 404);
 
         $plans = app(PlanService::class);
         $plan = $this->plan() ?? $plans->create('Campaign plan '.now()->format('d M Y'), [
@@ -101,8 +103,8 @@ class QuoteBuilder extends Component
         $this->planInstance = $plan->instance;
         session(['campaign-plan-draft' => $plan->instance]);
 
-        if (! $plans->summary($plan)['items']->contains(fn ($item): bool => $item->attributes->get('product_id') === $id && $item->attributes->get('rate_entry_id') === null)) {
-            $plans->addOffering($plan, Product::query()->findOrFail($id));
+        if (! $plans->items($plan)->contains(fn ($item): bool => $item->attributes->get('product_id') === $id && $item->attributes->get('rate_entry_id') === null)) {
+            $plans->addPresentedOffering($plan, Product::query()->findOrFail($id), $offer, 1);
         }
 
         $this->offeringId = '';
@@ -111,14 +113,14 @@ class QuoteBuilder extends Component
 
     public function addOffering(): void
     {
-        $this->validate(['offeringId' => 'required|string|exists:products,id']);
+        $this->validate(['offeringId' => 'bail|required|string|uuid|exists:products,id']);
         $this->add($this->offeringId);
     }
 
     public function updateQuantity(string $itemId, int $quantity): void
     {
         $plan = $this->plan();
-        abort_unless($plan && app(PlanService::class)->summary($plan)['items']->has($itemId), 404);
+        abort_unless($plan !== null, 404);
         abort_unless($quantity >= 1 && $quantity <= 10000, 422);
         app(PlanService::class)->updateQuantity($plan, $itemId, $quantity);
     }
@@ -126,7 +128,7 @@ class QuoteBuilder extends Component
     public function removeItem(string $itemId): void
     {
         $plan = $this->plan();
-        abort_unless($plan && app(PlanService::class)->summary($plan)['items']->has($itemId), 404);
+        abort_unless($plan !== null, 404);
         app(PlanService::class)->removeItem($plan, $itemId);
     }
 
@@ -142,14 +144,14 @@ class QuoteBuilder extends Component
     public function saveAsPlan()
     {
         $plan = $this->plan();
-        if (! $plan || app(PlanService::class)->summary($plan)['items']->isEmpty()) {
+        if (! $plan || app(PlanService::class)->items($plan)->isEmpty()) {
             $this->addError('media', 'Select at least one media opportunity.');
             $this->step = 'media';
 
             return;
         }
 
-        $this->validateDetails();
+        $this->validateDetails($this->serviceOptions());
         $this->persistDetails($plan);
 
         return $this->redirectRoute('plans.show', ['instance' => $plan->instance]);
@@ -160,7 +162,7 @@ class QuoteBuilder extends Component
         abort_if($this->reference !== null, 409);
 
         $plan = $this->plan();
-        if (! $plan || app(PlanService::class)->summary($plan)['items']->isEmpty()) {
+        if (! $plan || app(PlanService::class)->items($plan)->isEmpty()) {
             $this->addError('media', 'Select at least one media opportunity.');
             $this->step = 'media';
 
@@ -168,7 +170,8 @@ class QuoteBuilder extends Component
         }
 
         $this->step = 'details';
-        $this->validateDetails();
+        $serviceOptions = $this->serviceOptions();
+        $this->validateDetails($serviceOptions);
         $this->validate([
             'name' => 'required|string|max:120',
             'email' => 'required|email|max:255',
@@ -182,12 +185,10 @@ class QuoteBuilder extends Component
         $sellerId = app(ResolvesParties::class)->idForSlug('ra-media-relations')
             ?? throw new \RuntimeException('The seller party is not configured.');
 
-        $this->reference = DB::transaction(function () use ($plan, $plans, $sellerId): string {
+        $this->reference = DB::transaction(function () use ($plan, $plans, $sellerId, $serviceOptions): string {
             $locked = CartModel::query()->whereKey($plan->id)->whereNull('checked_out_at')->lockForUpdate()->firstOrFail();
             $this->persistDetails($locked);
             $summary = $plans->summary($locked);
-            $pricing = app(PricesMedia::class);
-            $media = app(PresentsMedia::class);
             $lines = [];
 
             if ($summary['items']->isEmpty()) {
@@ -195,11 +196,13 @@ class QuoteBuilder extends Component
                 throw ValidationException::withMessages(['media' => 'Select at least one media opportunity.']);
             }
 
+            $details = $this->lineDetails($summary['items']);
+
             foreach ($summary['items'] as $item) {
                 $id = (string) $item->attributes->get('product_id');
                 $rateEntryId = $item->attributes->get('rate_entry_id');
-                $rateLine = is_string($rateEntryId) ? app(PresentsRateLines::class)->find($rateEntryId) : null;
-                if (! $media->contains($id) || ($rateEntryId !== null && (! $rateLine || ! $rateLine->isPriced() || $rateLine->productId !== $id))) {
+                $rateLine = is_string($rateEntryId) ? ($details['rates'][$rateEntryId] ?? null) : null;
+                if (! isset($details['available'][$id]) || ($rateEntryId !== null && (! $rateLine || ! $rateLine->isPriced() || $rateLine->productId !== $id))) {
                     $this->step = 'media';
                     throw ValidationException::withMessages(['media' => 'Remove unavailable media before submitting.']);
                 }
@@ -207,9 +210,9 @@ class QuoteBuilder extends Component
                 $lines[] = [
                     'product_id' => $id,
                     'name' => $item->name,
-                    'unit_code' => $rateLine ? $rateLine->unit : $pricing->unitCode($id),
+                    'unit_code' => $rateLine ? $rateLine->unit : ($details['prices'][$id]['unit_code'] ?? null),
                     'quantity' => (int) $item->quantity,
-                    'unit_price' => ($rateLine || $pricing->isPubliclyPriced($id)) ? $item->price / 100 : 0,
+                    'unit_price_minor' => ($rateLine || ($details['prices'][$id]['publicly_priced'] ?? false)) ? $item->price : 0,
                     'rate_entry_id' => $rateEntryId,
                 ];
             }
@@ -220,7 +223,7 @@ class QuoteBuilder extends Component
                 subject: $this->objective ?: 'Quote request',
                 brief: $this->message ?: null,
                 lines: $lines,
-                addons: array_values(array_intersect_key($this->serviceOptions(), array_flip($this->addons))),
+                addons: array_values(array_intersect_key($serviceOptions, array_flip($this->addons))),
                 campaign: [
                     'plan_instance' => $locked->instance,
                     'starts_on' => $this->startsOn ?: null,
@@ -243,18 +246,17 @@ class QuoteBuilder extends Component
     {
         $plan = $this->reference === null ? $this->plan() : null;
         $summary = $plan ? app(PlanService::class)->summary($plan) : ['items' => collect(), 'subtotal' => 0, 'discount' => 0, 'total' => 0, 'conditions' => collect()];
-        $pricing = app(PricesMedia::class);
-        $media = app(PresentsMedia::class);
-        $rows = $summary['items']->map(function ($item) use ($pricing, $media): array {
+        $details = $this->lineDetails($summary['items']);
+        $rows = $summary['items']->map(function ($item) use ($details): array {
             $id = (string) $item->attributes->get('product_id');
 
             $rateEntryId = $item->attributes->get('rate_entry_id');
-            $rateLine = is_string($rateEntryId) ? app(PresentsRateLines::class)->find($rateEntryId) : null;
-            $available = $media->contains($id) && ($rateEntryId === null || ($rateLine && $rateLine->isPriced() && $rateLine->productId === $id));
+            $rateLine = is_string($rateEntryId) ? ($details['rates'][$rateEntryId] ?? null) : null;
+            $available = isset($details['available'][$id]) && ($rateEntryId === null || ($rateLine && $rateLine->isPriced() && $rateLine->productId === $id));
 
             return [
                 'item' => $item,
-                'priced' => $available && ($rateLine !== null || $pricing->isPubliclyPriced($id)),
+                'priced' => $available && ($rateLine !== null || ($details['prices'][$id]['publicly_priced'] ?? false)),
                 'available' => $available,
             ];
         });
@@ -263,13 +265,41 @@ class QuoteBuilder extends Component
             'plan' => $plan,
             'summary' => $summary,
             'rows' => $rows,
-            'options' => $media->optionList(),
-            'services' => $this->serviceOptions(),
+            'options' => $this->reference === null ? app(PresentsMedia::class)->optionList() : [],
+            'services' => $this->reference === null ? $this->serviceOptions() : [],
             'showCartTotals' => $rows->every(fn (array $row): bool => $row['priced'] || (int) $row['item']->price === 0),
         ])->layout('layouts.app', [
             'pageTitle' => 'Proposal Studio | Dunia Media',
             'metaDescription' => 'Review your campaign plan and request a verified media proposal.',
         ]);
+    }
+
+    /** @return array{available: array<string, true>, prices: array<string, array{unit_code: string|null, publicly_priced: bool}>, rates: array<string, RateLineView>} */
+    private function lineDetails(iterable $items): array
+    {
+        $productIds = [];
+        $standardIds = [];
+        $rateIds = [];
+
+        foreach ($items as $item) {
+            $id = (string) $item->attributes->get('product_id');
+            $productIds[$id] = $id;
+            $rateId = $item->attributes->get('rate_entry_id');
+
+            if (is_string($rateId)) {
+                $rateIds[$rateId] = $rateId;
+            } elseif ($rateId === null) {
+                $standardIds[$id] = $id;
+            }
+        }
+
+        $available = array_fill_keys(app(PresentsMedia::class)->availableIds(...array_values($productIds)), true);
+
+        return [
+            'available' => $available,
+            'prices' => app(PricesMedia::class)->quoteDetailsByProductIds(...array_values(array_intersect_key($standardIds, $available))),
+            'rates' => app(PresentsRateLines::class)->findMany(...array_values($rateIds)),
+        ];
     }
 
     private function plan(): ?CartModel
@@ -292,12 +322,13 @@ class QuoteBuilder extends Component
         return app(ListsServices::class)->options();
     }
 
-    private function validateDetails(): void
+    /** @param array<string, string> $serviceOptions */
+    private function validateDetails(array $serviceOptions): void
     {
         $this->step = 'media';
         $this->validate([
             'addons' => 'array',
-            'addons.*' => ['string', 'distinct', Rule::in(array_keys($this->serviceOptions()))],
+            'addons.*' => ['string', 'distinct', Rule::in(array_keys($serviceOptions))],
         ]);
 
         $this->step = 'details';

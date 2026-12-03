@@ -30,4 +30,9 @@ interface ListsCampaigns
      * @return array<string, string>
      */
     public function options(): array;
+
+    /** @return array<string, string> */
+    public function searchOptions(string $search): array;
+
+    public function optionLabel(string $id): ?string;
 }

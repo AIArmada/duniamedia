@@ -11,7 +11,6 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 /**
  * @property string $id
@@ -32,7 +31,6 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
  * @property-read Collection<int, MediaProperty> $channels
  * @property-read Collection<int, RateCardSection> $sections
  * @property-read Collection<int, RateCardAsset> $assets
- * @property-read Collection<int, RateCardBlock> $contentBlocks
  */
 class MediaProfile extends BaseModel
 {
@@ -68,7 +66,7 @@ class MediaProfile extends BaseModel
 
     public function rateCardNotes(): HasMany
     {
-        return $this->hasMany(RateCardNote::class);
+        return $this->hasMany(RateCardNote::class, 'product_id', 'product_id');
     }
 
     /**
@@ -85,7 +83,7 @@ class MediaProfile extends BaseModel
      */
     public function sections(): HasMany
     {
-        return $this->hasMany(RateCardSection::class, 'product_id')->orderBy('sort_order');
+        return $this->hasMany(RateCardSection::class, 'product_id', 'product_id')->orderBy('sort_order');
     }
 
     /**
@@ -93,15 +91,7 @@ class MediaProfile extends BaseModel
      */
     public function assets(): HasMany
     {
-        return $this->hasMany(RateCardAsset::class, 'product_id')->orderBy('sort_order');
-    }
-
-    /**
-     * @return MorphMany<RateCardBlock, $this>
-     */
-    public function contentBlocks(): MorphMany
-    {
-        return $this->morphMany(RateCardBlock::class, 'blockable')->orderBy('sort_order');
+        return $this->hasMany(RateCardAsset::class, 'product_id', 'product_id')->orderBy('sort_order');
     }
 
     public function isOnRequest(): bool

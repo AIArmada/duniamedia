@@ -13,4 +13,7 @@ interface PricesMedia
     public function isCheckoutable(string $productId): bool;
 
     public function unitCode(string $productId): ?string;
+
+    /** @return array<string, array{unit_code: string|null, publicly_priced: bool}> */
+    public function quoteDetailsByProductIds(string ...$productIds): array;
 }

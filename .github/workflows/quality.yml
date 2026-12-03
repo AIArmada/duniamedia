@@ -17,6 +17,20 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: duniamedia_test
+          POSTGRES_USER: duniamedia_test
+          POSTGRES_PASSWORD: test-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U duniamedia_test -d duniamedia_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
       APP_ENV: testing
       APP_KEY: 'base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='
@@ -34,7 +48,11 @@ jobs:
           persist-credentials: false
 
       - name: Checkout Commerce packages
-        run: git clone --depth 1 --single-branch --branch main https://github.com/AIArmada/commerce.git ../commerce
+        run: |
+          git clone --depth 1 --single-branch --branch main https://github.com/AIArmada/commerce.git ../commerce
+          commerce_sha=$(git -C ../commerce rev-parse HEAD)
+          echo "Commerce revision: $commerce_sha"
+          printf 'Commerce revision: `%s`\n' "$commerce_sha" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Set up PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
@@ -42,7 +60,7 @@ jobs:
           php-version: '8.5'
           tools: composer:2.11.3
           coverage: none
-          extensions: bcmath, exif, gd, intl, mbstring, pcntl, pdo_sqlite, sqlite3, zip
+          extensions: bcmath, exif, gd, intl, mbstring, pcntl, pdo_pgsql, pdo_sqlite, sqlite3, zip
 
       - name: Set up Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -72,6 +90,7 @@ jobs:
         run: composer install --prefer-dist --no-interaction --no-progress
 
       - name: Install frontend dependencies
+        id: frontend-dependencies
         run: npm ci --ignore-scripts
 
       - name: Build frontend assets
@@ -90,3 +109,21 @@ jobs:
 
       - name: Tests
         run: php artisan test --compact
+
+      - name: PostgreSQL critical-path integration tests
+        env:
+          EXPECTED_DB_CONNECTION: pgsql
+          DB_CONNECTION: pgsql
+          DB_DATABASE: duniamedia_test
+          DB_HOST: 127.0.0.1
+          DB_PORT: '5432'
+          DB_USERNAME: duniamedia_test
+          DB_PASSWORD: test-only-password
+          DB_URL: ''
+          APP_CONFIG_CACHE: /tmp/duniamedia-pgsql-test-config.php
+          APP_ROUTES_CACHE: /tmp/duniamedia-pgsql-test-routes.php
+        run: vendor/bin/pest --compact --configuration=phpunit.postgresql.xml
+
+      - name: Frontend dependency security audit
+        if: ${{ !cancelled() && steps.frontend-dependencies.outcome == 'success' }}
+        run: npm audit --audit-level=high

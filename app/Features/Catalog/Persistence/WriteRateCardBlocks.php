@@ -8,6 +8,7 @@ use AIArmada\Products\Models\Product;
 use App\Features\Catalog\Models\MediaProperty;
 use App\Features\Catalog\Models\RateCardBlock;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 final readonly class WriteRateCardBlocks
 {
@@ -22,14 +23,25 @@ final readonly class WriteRateCardBlocks
                 ->where('blockable_id', $model->getKey())
                 ->delete();
 
-            foreach ($rows as $index => $row) {
-                RateCardBlock::query()->create([
-                    'blockable_type' => $model::class,
-                    'blockable_id' => $model->getKey(),
-                    'type' => $row['type'],
-                    'payload' => $row['payload'] ?? [],
-                    'sort_order' => $row['sort_order'] ?? $index,
-                ]);
+            $now = now();
+
+            foreach (array_chunk($rows, 500, true) as $chunk) {
+                $records = [];
+
+                foreach ($chunk as $index => $row) {
+                    $records[] = [
+                        'id' => (string) Str::uuid7(),
+                        'blockable_type' => $model::class,
+                        'blockable_id' => $model->getKey(),
+                        'type' => $row['type'],
+                        'payload' => json_encode($row['payload'] ?? [], JSON_THROW_ON_ERROR),
+                        'sort_order' => $row['sort_order'] ?? $index,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
+                }
+
+                RateCardBlock::query()->insert($records);
             }
 
             return count($rows);

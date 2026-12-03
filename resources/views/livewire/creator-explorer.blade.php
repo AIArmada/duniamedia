@@ -108,10 +108,11 @@
         @else
             <div class="network-profiles" wire:loading.class="is-loading" wire:target="search,niche,socialPlatform,clearFilters">
                 @foreach ($creators as $creator)
+                    @php($creatorName = $creatorNames[$creator->creator_party_id] ?? $creator->slug)
                     <article class="creator-card" wire:key="creator-{{ $creator->id }}">
-                        <a class="creator-card__image" href="{{ route('creators.show', $creator->slug) }}" aria-label="View {{ $creator->displayName() }} profile">
+                        <a class="creator-card__image" href="{{ route('creators.show', $creator->slug) }}" aria-label="View {{ $creatorName }} profile">
                             @if ($photo = $creator->getFirstMedia('image'))
-                                <x-creator-portrait :photo="$photo" :alt="$creator->displayName()" sizes="(max-width: 720px) 100vw, 33vw"/>
+                                <x-creator-portrait :photo="$photo" :alt="$creatorName" sizes="(max-width: 720px) 100vw, 33vw"/>
                             @else
                                 <div class="network-profile-placeholder" aria-hidden="true"><x-dm-icon name="creators" :size="52"/></div>
                             @endif
@@ -121,7 +122,7 @@
                                 <span class="tag tag--verified"><x-dm-icon name="check" :size="13"/>Verified</span>
                                 @if ($creator->social_platform)<span class="tag">{{ $creator->social_platform }}</span>@endif
                             </div>
-                            <h3>{{ $creator->displayName() }}</h3>
+                            <h3>{{ $creatorName }}</h3>
                             @if ($creator->primary_niche)
                                 <p class="network-profile-niche">{{ $creator->primary_niche }}</p>
                             @endif

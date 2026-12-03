@@ -33,7 +33,7 @@ class QuoteLineResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
-            Select::make('quote_id')->relationship('quote', 'quote_number')->searchable()->preload()->required(),
+            Select::make('quote_id')->relationship('quote', 'quote_number')->searchable()->preload()->required()->disabledOn('edit'),
             Select::make('product_id')->relationship('product', 'name')->searchable()->preload(),
             Select::make('kind')->options(['media' => 'media', 'addon' => 'addon'])->required(),
             TextInput::make('unit_code')->maxLength(255),

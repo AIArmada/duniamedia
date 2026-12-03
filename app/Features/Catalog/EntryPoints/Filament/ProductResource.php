@@ -29,6 +29,7 @@ use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\SpatieMediaLibraryImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Support\Str;
 
 class ProductResource extends Resource
 {
@@ -85,12 +86,12 @@ class ProductResource extends Resource
                 ->schema([
                     Select::make('media_owner_party_id')
                         ->label('Media owner')
-                        ->options(fn (): array => app(ListsParties::class)->options())
-                        ->searchable(),
+                        ->searchable()->getSearchResultsUsing(fn (string $search): array => app(ListsParties::class)->searchOptions($search))->getOptionLabelUsing(fn (mixed $value): ?string => is_string($value) ? app(ListsParties::class)->optionLabel($value) : null),
                     Select::make('creator_profile_id')
                         ->label('Creator')
-                        ->options(fn (): array => collect(app(ListsCreators::class)->options())->pluck('name', 'id')->all())
-                        ->searchable(),
+                        ->searchable()
+                        ->getSearchResultsUsing(fn (string $search): array => app(ListsCreators::class)->searchOptions($search))
+                        ->getOptionLabelUsing(fn (mixed $value): ?string => is_string($value) ? app(ListsCreators::class)->optionLabel($value) : null),
                     Select::make('medium')
                         ->options(self::mediumOptions())
                         ->required(),
@@ -106,12 +107,14 @@ class ProductResource extends Resource
                     TextInput::make('audience_label')->maxLength(255),
                     Select::make('placement_id')
                         ->label('Placement')
-                        ->options(fn (): array => Placement::query()->orderBy('name')->pluck('name', 'id')->all())
-                        ->searchable(),
+                        ->searchable()
+                        ->getSearchResultsUsing(fn (string $search): array => Placement::query()->whereLike('name', '%'.trim($search).'%')->orderBy('name')->orderBy('id')->limit(50)->pluck('name', 'id')->all())
+                        ->getOptionLabelUsing(fn (mixed $value): ?string => is_string($value) && Str::isUuid($value) ? Placement::query()->whereKey($value)->value('name') : null),
                     Select::make('inventory_window_id')
                         ->label('Inventory window')
-                        ->options(fn (): array => app(ListsInventoryWindows::class)->options())
-                        ->searchable(),
+                        ->searchable()
+                        ->getSearchResultsUsing(fn (string $search): array => app(ListsInventoryWindows::class)->searchOptions($search))
+                        ->getOptionLabelUsing(fn (mixed $value): ?string => is_string($value) ? app(ListsInventoryWindows::class)->optionLabel($value) : null),
                     DateTimePicker::make('verified_at'),
                     TextInput::make('sort_order')->numeric(),
                     Toggle::make('show_rate_card'),

@@ -7,18 +7,20 @@ namespace App\Features\Catalog\Support;
 use AIArmada\Products\Models\Product;
 use App\Features\Catalog\Models\Placement;
 use App\Features\Creators\Api\ResolvesCreators;
+use App\Features\Identity\Api\PartySummary;
 use App\Features\Identity\Api\ResolvesParties;
 
 class MediaOffer
 {
+    private ?PartySummary $seller = null;
+
+    private bool $sellerResolved = false;
+
     public function __construct(public readonly Product $product) {}
 
     public function __get(string $key): mixed
     {
         $profile = $this->product->mediaProfile;
-        $seller = $profile?->media_owner_party_id !== null
-            ? collect(app(ResolvesParties::class)->byIds($profile->media_owner_party_id))->first()
-            : null;
 
         return match ($key) {
             'id' => $this->product->id,
@@ -32,14 +34,25 @@ class MediaOffer
             'medium', 'channel_label', 'location_label', 'audience_label',
             'pricing_mode', 'price_from', 'availability_status', 'verified_at', 'sort_order' => $profile?->{$key},
             'specifications' => $this->specifications(),
-            'seller' => $seller,
-            'sellerName' => $seller?->displayName,
+            'seller' => $this->seller(),
+            'sellerName' => $this->seller()?->displayName,
             'creatorProfile' => $profile?->creator_profile_id !== null
                 ? app(ResolvesCreators::class)->summary($profile->creator_profile_id)
                 : null,
             'placements' => $profile?->placement ? collect([$profile->placement]) : collect(),
             default => null,
         };
+    }
+
+    private function seller(): ?PartySummary
+    {
+        if (! $this->sellerResolved) {
+            $ownerId = $this->product->getRelationValue('mediaProfile')?->media_owner_party_id;
+            $this->seller = $ownerId === null ? null : (app(ResolvesParties::class)->summariesByIds($ownerId)[$ownerId] ?? null);
+            $this->sellerResolved = true;
+        }
+
+        return $this->seller;
     }
 
     public function displayImage(): string

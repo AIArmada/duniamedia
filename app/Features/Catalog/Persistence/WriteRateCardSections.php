@@ -7,6 +7,7 @@ namespace App\Features\Catalog\Persistence;
 use AIArmada\Products\Models\Product;
 use App\Features\Catalog\Models\RateCardSection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 final readonly class WriteRateCardSections
 {
@@ -17,46 +18,63 @@ final readonly class WriteRateCardSections
     public function replaceForProduct(Product $product, array $rows): array
     {
         return DB::transaction(function () use ($product, $rows): array {
-            $existing = RateCardSection::query()
-                ->where('product_id', $product->id)
-                ->pluck('id')
-                ->all();
-
-            if ($existing !== []) {
-                DB::table('rate_card_section_media_property')->whereIn('section_id', $existing)->delete();
-            }
+            DB::table('rate_card_section_media_property')
+                ->whereIn('section_id', RateCardSection::query()->where('product_id', $product->id)->select('id'))
+                ->delete();
 
             RateCardSection::query()->where('product_id', $product->id)->delete();
 
-            $sections = [];
+            $records = [];
+            $links = [];
+            $now = now();
 
             foreach ($rows as $index => $row) {
                 $channels = $row['channel_ids'] ?? [];
-                unset($row['channel_ids']);
+                $sectionId = (string) Str::uuid7();
 
-                $section = RateCardSection::query()->create([
+                $records[] = [
+                    'id' => $sectionId,
                     'product_id' => $product->id,
                     'key' => $row['key'],
                     'title' => $row['title'],
                     'intro' => $row['intro'] ?? null,
                     'medium' => $row['medium'] ?? null,
                     'sort_order' => $row['sort_order'] ?? $index,
-                ]);
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
 
-                if ($channels !== []) {
-                    $now = now();
-
-                    DB::table('rate_card_section_media_property')->insert(
-                        array_map(fn (string $channelId): array => [
-                            'section_id' => $section->id,
-                            'media_property_id' => $channelId,
-                            'created_at' => $now,
-                            'updated_at' => $now,
-                        ], $channels)
-                    );
+                foreach (array_unique($channels) as $channelId) {
+                    $links[] = [
+                        'section_id' => $sectionId,
+                        'media_property_id' => $channelId,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
                 }
+            }
 
-                $sections[$section->key] = $section;
+            if ($records === []) {
+                return [];
+            }
+
+            foreach (array_chunk($records, 500) as $chunk) {
+                RateCardSection::query()->insert($chunk);
+            }
+
+            foreach (array_chunk($links, 500) as $chunk) {
+                DB::table('rate_card_section_media_property')->insert($chunk);
+            }
+
+            $models = RateCardSection::query()
+                ->where('product_id', $product->id)
+                ->whereIn('id', array_column($records, 'id'))
+                ->get()
+                ->keyBy('id');
+
+            $sections = [];
+            foreach ($records as $record) {
+                $sections[$record['key']] = $models->get($record['id']) ?? throw new \RuntimeException('Imported rate-card section was not found.');
             }
 
             return $sections;

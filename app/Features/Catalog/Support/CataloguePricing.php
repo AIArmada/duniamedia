@@ -6,6 +6,7 @@ namespace App\Features\Catalog\Support;
 
 use AIArmada\Pricing\Contracts\PriceCalculatorInterface;
 use AIArmada\Products\Models\Product;
+use App\Features\Catalog\Models\MediaProfile;
 
 class CataloguePricing
 {
@@ -14,7 +15,9 @@ class CataloguePricing
      */
     public function unitPrice(Product $product, int $quantity = 1): int
     {
-        if ($product->mediaProfile?->pricing_mode !== 'fixed') {
+        $profile = $product->getRelationValue('mediaProfile');
+
+        if (! $profile instanceof MediaProfile || $profile->pricing_mode !== 'fixed') {
             return 0;
         }
 
@@ -23,13 +26,12 @@ class CataloguePricing
 
     public function isPubliclyPriced(Product $product): bool
     {
-        return $product->mediaProfile?->pricing_mode === 'fixed'
-            && $this->unitPrice($product) > 0;
+        return $this->unitPrice($product) > 0;
     }
 
     public function isCheckoutable(Product $product): bool
     {
-        return $product->status?->value === 'active'
+        return $product->status->value === 'active'
             && $this->isPubliclyPriced($product);
     }
 }

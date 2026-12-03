@@ -7,6 +7,7 @@ namespace App\Features\Identity\Queries;
 use App\Features\Identity\Api\PartySummary;
 use App\Features\Identity\Api\ResolvesParties;
 use App\Features\Identity\Models\Party;
+use Illuminate\Support\Str;
 
 final readonly class FindParties implements ResolvesParties
 {
@@ -15,12 +16,14 @@ final readonly class FindParties implements ResolvesParties
      */
     public function summariesByIds(string ...$ids): array
     {
+        $ids = array_values(array_unique(array_filter($ids, Str::isUuid(...))));
+
         if ($ids === []) {
             return [];
         }
 
         return Party::query()
-            ->with('organization')
+            ->with(['organization', 'media'])
             ->whereKey($ids)
             ->get()
             ->mapWithKeys(fn (Party $party): array => [$party->id => $this->summarise($party)])
@@ -37,7 +40,7 @@ final readonly class FindParties implements ResolvesParties
 
     public function bySlug(string $slug): ?PartySummary
     {
-        $party = Party::query()->with('organization')->where('slug', $slug)->first();
+        $party = Party::query()->with(['organization', 'media'])->where('slug', $slug)->first();
 
         return $party === null ? null : $this->summarise($party);
     }
@@ -47,13 +50,35 @@ final readonly class FindParties implements ResolvesParties
         return Party::query()->where('slug', $slug)->value('id');
     }
 
+    /** @return array<string, string> */
+    public function idsBySlugs(string ...$slugs): array
+    {
+        return $slugs === [] ? [] : Party::query()->whereIn('slug', array_values(array_unique($slugs)))->pluck('id', 'slug')->all();
+    }
+
     public function displayName(string $id): ?string
     {
-        return Party::query()->whereKey($id)->value('display_name');
+        return Str::isUuid($id) ? Party::query()->whereKey($id)->value('display_name') : null;
+    }
+
+    /** @return array<string, string> */
+    public function displayNamesByIds(string ...$ids): array
+    {
+        $ids = array_values(array_unique(array_filter($ids, Str::isUuid(...))));
+
+        if ($ids === []) {
+            return [];
+        }
+
+        return Party::query()->whereKey($ids)->pluck('display_name', 'id')->all();
     }
 
     public function logoUrl(string $id): ?string
     {
+        if (! Str::isUuid($id)) {
+            return null;
+        }
+
         $url = Party::query()->find($id)?->displayLogo();
 
         return $url === '' ? null : $url;
@@ -65,7 +90,7 @@ final readonly class FindParties implements ResolvesParties
     public function searchIds(string $like): array
     {
         return Party::query()
-            ->where('display_name', 'like', $like)
+            ->whereLike('display_name', $like)
             ->pluck('id')
             ->all();
     }

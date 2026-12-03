@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Sales\EntryPoints\Livewire;
 
 use App\Features\Sales\Actions\RegisterAssetSubmission;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
@@ -32,10 +33,15 @@ class AssetOwnerForm extends Component
 
     public bool $consent = false;
 
+    #[Locked]
     public bool $submitted = false;
 
     public function submit(RegisterAssetSubmission $submissions): void
     {
+        if ($this->submitted) {
+            return;
+        }
+
         $data = $this->validate([
             'name' => 'required|string|max:120',
             'email' => 'required|email|max:255',

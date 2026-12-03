@@ -10,6 +10,7 @@ use App\Features\Catalog\Models\RateCardEntry;
 use App\Features\Catalog\Models\RateCardSection;
 use App\Features\Identity\Api\ResolvesParties;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Session;
 use Livewire\Attributes\Url;
@@ -83,7 +84,11 @@ class RateFinder extends Component
             return;
         }
 
-        $this->comparison = $this->publicRates()->whereIn('id', $this->comparison)->pluck('id')->sortBy(fn (string $rateId) => array_search($rateId, $this->comparison, true))->values()->all();
+        abort_unless(Str::isUuid($id), 404);
+
+        if ($this->comparison !== []) {
+            $this->comparison = $this->publicRates()->whereIn('id', $this->comparison)->pluck('id')->sortBy(fn (string $rateId) => array_search($rateId, $this->comparison, true))->values()->all();
+        }
 
         if (count($this->comparison) >= 4) {
             $this->addError('comparison', 'Compare up to four placements at a time.');
@@ -113,17 +118,17 @@ class RateFinder extends Component
                 $ownerIds = $parties->searchIds($like);
 
                 $query->where(fn (Builder $sub) => $sub
-                    ->where('item', 'like', $like)
-                    ->orWhere('unit', 'like', $like)
-                    ->orWhere('notes', 'like', $like)
-                    ->orWhere('row_label', 'like', $like)
-                    ->orWhere('column_label', 'like', $like)
+                    ->whereLike('item', $like)
+                    ->orWhereLike('unit', $like)
+                    ->orWhereLike('notes', $like)
+                    ->orWhereLike('row_label', $like)
+                    ->orWhereLike('column_label', $like)
                     ->orWhereHas('rateSection', fn (Builder $section) => $section
-                        ->where('title', 'like', $like)
-                        ->orWhere('intro', 'like', $like)
-                        ->orWhereHas('product', fn (Builder $product) => $product->where('name', 'like', $like))
+                        ->whereLike('title', $like)
+                        ->orWhereLike('intro', $like)
+                        ->orWhereHas('product', fn (Builder $product) => $product->whereLike('name', $like))
                         ->orWhereHas('channels', fn (Builder $channel) => $channel->where('is_public', true)
-                            ->where(fn (Builder $match) => $match->where('name', 'like', $like)->orWhereIn('owner_party_id', $ownerIds)))));
+                            ->where(fn (Builder $match) => $match->whereLike('name', $like)->orWhereIn('owner_party_id', $ownerIds)))));
             })
             ->when($this->channel !== 'all' || $this->owner !== 'all' || $this->medium !== 'all', function (Builder $query) use ($parties): void {
                 $ownerId = $this->owner === 'all' ? null : $parties->idForSlug($this->owner);
@@ -156,7 +161,9 @@ class RateFinder extends Component
         $channels = MediaProperty::query()
             ->where('is_public', true)
             ->whereNotNull('medium')
+            ->whereHas('rateCardSections', fn (Builder $section) => $section->whereIn('rate_card_sections.id', $this->publicRates()->select('section_id')))
             ->orderBy('name')
+            ->orderBy('id')
             ->get(['id', 'slug', 'name', 'owner_party_id', 'medium']);
 
         $ownerIds = $channels->pluck('owner_party_id')->filter()->unique()->values()->all();
@@ -167,12 +174,14 @@ class RateFinder extends Component
             ->values();
 
         $rates = $query->paginate(20);
-        $compared = $this->publicRates()
-            ->with(['rateSection.channels' => fn ($query) => $query->where('is_public', true), 'rateSection.product.mediaProfile'])
-            ->whereIn('id', $this->comparison)
-            ->get()
-            ->sortBy(fn (RateCardEntry $entry) => array_search($entry->id, $this->comparison, true))
-            ->values();
+        $compared = $this->comparison === []
+            ? collect()
+            : $this->publicRates()
+                ->with(['rateSection.channels' => fn ($query) => $query->where('is_public', true), 'rateSection.product.mediaProfile'])
+                ->whereIn('id', $this->comparison)
+                ->get()
+                ->sortBy(fn (RateCardEntry $entry) => array_search($entry->id, $this->comparison, true))
+                ->values();
 
         return view('livewire.rate-finder', [
             'rates' => $rates,
@@ -184,7 +193,13 @@ class RateFinder extends Component
             'ownerNames' => $ownerSummaries->map(fn ($party) => $party->displayName),
             'mediums' => $channels->pluck('medium')->filter()->unique()->sort()->values(),
             'units' => $this->publicRates()->whereNotNull('unit')->where('unit', '!=', '')->distinct()->orderBy('unit')->pluck('unit'),
-            'locations' => MediaProfile::query()->whereNotNull('location_label')->where('location_label', '!=', '')->distinct()->orderBy('location_label')->pluck('location_label'),
+            'locations' => MediaProfile::query()
+                ->whereIn('product_id', RateCardSection::query()->whereIn('id', $this->publicRates()->select('section_id'))->select('product_id'))
+                ->whereNotNull('location_label')
+                ->where('location_label', '!=', '')
+                ->distinct()
+                ->orderBy('location_label')
+                ->pluck('location_label'),
         ])->layout('layouts.app', [
             'pageTitle' => 'Media Rate Exchange | Dunia Media',
             'metaDescription' => 'Discover, compare and shortlist indicative advertising rates across Malaysian media.',
@@ -194,8 +209,6 @@ class RateFinder extends Component
     /** @return Builder<RateCardEntry> */
     private function publicRates(): Builder
     {
-        return RateCardEntry::query()
-            ->whereHas('rateSection', fn (Builder $section) => $section->where('key', '!=', RateCardSection::MEDIA_VALUE_KEY))
-            ->whereHas('rateSection.product', fn (Builder $product) => $product->where('status', 'active'));
+        return RateCardEntry::query()->publiclyListed();
     }
 }

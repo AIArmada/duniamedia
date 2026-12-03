@@ -10,80 +10,6 @@ return new class extends Migration
     {
         $json = config('database.json_column_type', 'jsonb');
 
-        Schema::create('media_offerings', function (Blueprint $table) use ($json): void {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('seller_party_id')->index();
-            $table->foreignUuid('creator_profile_id')->nullable()->index();
-            $table->string('name');
-            $table->string('slug')->unique();
-            $table->string('sku')->unique();
-            $table->string('medium')->index();
-            $table->string('unit_code');
-            $table->text('summary');
-            $table->text('description')->nullable();
-            $table->string('pricing_mode')->default('on_request');
-            $table->decimal('price_from', 12, 2)->nullable();
-            $table->string('availability_status')->default('on_request')->index();
-            $table->string('channel_label')->nullable();
-            $table->string('location_label')->nullable()->index();
-            $table->string('audience_label')->nullable();
-            $table->boolean('is_featured')->default(false)->index();
-            $table->string('status')->default('draft')->index();
-            $table->timestampTz('published_at')->nullable();
-            $table->timestampTz('archived_at')->nullable();
-            $table->timestampTz('verified_at')->nullable();
-            $table->{$json}('specifications')->nullable();
-            $table->unsignedInteger('sort_order')->default(0);
-            $table->timestampsTz();
-        });
-
-        Schema::create('offering_placements', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('offering_id')->index();
-            $table->foreignUuid('placement_id')->index();
-            $table->decimal('units_per_purchase', 18, 3)->default(1);
-            $table->timestampsTz();
-        });
-
-        Schema::create('packages', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('seller_party_id')->index();
-            $table->string('package_name');
-            $table->string('package_code')->unique();
-            $table->text('description')->nullable();
-            $table->string('status')->default('active')->index();
-            $table->timestampsTz();
-        });
-
-        Schema::create('package_lines', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('package_id')->index();
-            $table->foreignUuid('offering_id')->index();
-            $table->decimal('quantity', 18, 3)->default(1);
-            $table->timestampsTz();
-        });
-
-        Schema::create('rate_cards', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('seller_party_id')->index();
-            $table->string('name');
-            $table->string('currency_code', 3)->default('MYR');
-            $table->date('effective_from');
-            $table->date('effective_until')->nullable();
-            $table->string('status')->default('active')->index();
-            $table->timestampsTz();
-        });
-
-        Schema::create('rate_card_lines', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('rate_card_id')->index();
-            $table->foreignUuid('offering_id')->index();
-            $table->string('pricing_model');
-            $table->decimal('unit_price', 18, 2)->default(0);
-            $table->decimal('minimum_quantity', 18, 3)->default(1);
-            $table->timestampsTz();
-        });
-
         Schema::create('enquiries', function (Blueprint $table) use ($json): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('requester_party_id')->index();
@@ -106,6 +32,7 @@ return new class extends Migration
 
         Schema::create('quotes', function (Blueprint $table): void {
             $table->uuid('id')->primary();
+            $table->foreignUuid('order_id')->nullable()->index();
             $table->foreignUuid('enquiry_id')->nullable()->index();
             $table->foreignUuid('campaign_id')->nullable()->index();
             $table->foreignUuid('seller_party_id')->index();
@@ -127,10 +54,10 @@ return new class extends Migration
         Schema::create('quote_lines', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('quote_id')->index();
-            $table->foreignUuid('offering_id')->nullable()->index();
-            $table->foreignUuid('package_id')->nullable()->index();
+            $table->foreignUuid('product_id')->nullable()->index();
             $table->string('kind')->default('media');
             $table->text('description');
+            $table->string('unit_code')->nullable();
             $table->decimal('quantity', 18, 3)->default(1);
             $table->decimal('unit_price', 18, 2)->default(0);
             $table->decimal('line_total', 18, 2)->default(0);
@@ -139,6 +66,7 @@ return new class extends Migration
 
         Schema::create('bookings', function (Blueprint $table): void {
             $table->uuid('id')->primary();
+            $table->foreignUuid('order_id')->nullable()->index();
             $table->foreignUuid('quote_id')->nullable()->index();
             $table->foreignUuid('campaign_id')->nullable()->index();
             $table->foreignUuid('buyer_party_id')->index();
@@ -157,47 +85,13 @@ return new class extends Migration
         Schema::create('booking_lines', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('booking_id')->index();
-            $table->foreignUuid('offering_id')->index();
+            $table->foreignUuid('product_id')->nullable()->index();
             $table->foreignUuid('placement_id')->nullable()->index();
+            $table->foreignUuid('inventory_window_id')->nullable()->index();
             $table->decimal('quantity', 18, 3)->default(1);
             $table->decimal('unit_price', 18, 2)->default(0);
             $table->timestampTz('starts_at')->nullable();
             $table->timestampTz('ends_at')->nullable();
-            $table->timestampsTz();
-        });
-
-        Schema::create('invoices', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('booking_id')->index();
-            $table->string('invoice_number')->unique();
-            $table->string('currency_code', 3)->default('MYR');
-            $table->date('issued_on');
-            $table->date('due_on')->nullable();
-            $table->string('status')->default('draft')->index();
-            $table->decimal('total_amount', 18, 2)->default(0);
-            $table->timestampTz('paid_at')->nullable();
-            $table->timestampTz('voided_at')->nullable();
-            $table->timestampsTz();
-        });
-
-        Schema::create('invoice_lines', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('invoice_id')->index();
-            $table->foreignUuid('booking_line_id')->nullable()->index();
-            $table->text('description');
-            $table->decimal('quantity', 18, 3)->default(1);
-            $table->decimal('line_total', 18, 2)->default(0);
-            $table->timestampsTz();
-        });
-
-        Schema::create('payments', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('invoice_id')->index();
-            $table->string('payment_reference')->nullable();
-            $table->timestampTz('paid_at')->nullable();
-            $table->decimal('amount', 18, 2);
-            $table->string('currency_code', 3)->default('MYR');
-            $table->string('status')->default('pending')->index();
             $table->timestampsTz();
         });
     }

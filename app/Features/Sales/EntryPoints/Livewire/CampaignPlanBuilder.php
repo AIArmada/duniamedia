@@ -8,10 +8,12 @@ use AIArmada\Cart\Features\LiveCart\Models\CartModel;
 use AIArmada\Products\Models\Product;
 use App\Features\Catalog\Api\PresentsMedia;
 use App\Features\Sales\Support\CampaignPlans as PlanService;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 class CampaignPlanBuilder extends Component
 {
+    #[Locked]
     public string $instance;
 
     public string $name = '';
@@ -34,7 +36,7 @@ class CampaignPlanBuilder extends Component
     {
         $plan = app(PlanService::class)->find($instance);
 
-        abort_unless($plan, 404);
+        abort_unless($plan !== null, 404);
 
         $this->instance = $instance;
         $this->name = (string) $plan->getMetadataValue('name', 'Untitled plan');
@@ -46,20 +48,23 @@ class CampaignPlanBuilder extends Component
 
     public function addOffering(): void
     {
-        $data = $this->validate(['offeringId' => 'required|exists:products,id']);
+        $data = $this->validate(['offeringId' => 'bail|required|string|uuid|exists:products,id']);
 
         $product = Product::query()
             ->whereKey($data['offeringId'])
             ->firstOrFail();
 
-        abort_unless(app(PresentsMedia::class)->contains($product->id), 404);
+        $offer = app(PresentsMedia::class)->view($product->id);
+        abort_unless($offer !== null, 404);
 
-        app(PlanService::class)->addOffering($this->plan(), $product);
+        app(PlanService::class)->addPresentedOffering($this->plan(), $product, $offer, 1);
         $this->offeringId = '';
     }
 
     public function updateQuantity(string $itemId, int $quantity): void
     {
+        abort_unless($quantity >= 1 && $quantity <= 10000, 422);
+
         app(PlanService::class)->updateQuantity($this->plan(), $itemId, $quantity);
     }
 
@@ -122,7 +127,7 @@ class CampaignPlanBuilder extends Component
     {
         $plan = app(PlanService::class)->find($this->instance);
 
-        abort_unless($plan, 404);
+        abort_unless($plan !== null, 404);
 
         return $plan;
     }

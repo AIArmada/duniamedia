@@ -7,7 +7,9 @@ namespace App\Features\Creators\EntryPoints\Filament;
 use App\Features\Creators\EntryPoints\Filament\CreatorProfileResource\Pages;
 use App\Features\Creators\Models\CreatorProfile;
 use App\Features\Identity\Api\ListsParties;
+use App\Features\Identity\Api\ResolvesParties;
 use App\Shared\Filament\HasResourcePermissions;
+use App\Shared\Filament\PageRecordLabels;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
@@ -19,6 +21,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class CreatorProfileResource extends Resource
 {
@@ -37,8 +40,8 @@ class CreatorProfileResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
-            Select::make('creator_party_id')->options(fn (): array => app(ListsParties::class)->options())->searchable()->required(),
-            Select::make('managed_by_party_id')->options(fn (): array => app(ListsParties::class)->options())->searchable(),
+            Select::make('creator_party_id')->searchable()->getSearchResultsUsing(fn (string $search): array => app(ListsParties::class)->searchOptions($search))->getOptionLabelUsing(fn (mixed $value): ?string => is_string($value) ? app(ListsParties::class)->optionLabel($value) : null)->required(),
+            Select::make('managed_by_party_id')->searchable()->getSearchResultsUsing(fn (string $search): array => app(ListsParties::class)->searchOptions($search))->getOptionLabelUsing(fn (mixed $value): ?string => is_string($value) ? app(ListsParties::class)->optionLabel($value) : null),
             TextInput::make('creator_type')->default('creator')->required(),
             TextInput::make('slug')->required()->maxLength(255),
             TextInput::make('primary_niche')->maxLength(100),
@@ -61,7 +64,8 @@ class CreatorProfileResource extends Resource
     public static function table(Table $table): Table
     {
         return $table->columns([
-            TextColumn::make('creator_party_id')->label('Creator')->formatStateUsing(fn ($state): string => $state === null ? '—' : (app(ListsParties::class)->options()[$state] ?? '—'))->searchable(),
+            TextColumn::make('creator_party_id')->label('Creator')->state(PageRecordLabels::using('creator_party_id', fn (string ...$ids): array => app(ResolvesParties::class)->displayNamesByIds(...$ids), '—'))
+                ->searchable(query: fn (Builder $query, string $search): Builder => $query->whereIn('creator_party_id', app(ResolvesParties::class)->searchIds('%'.$search.'%'))),
             TextColumn::make('social_platform')->sortable()->searchable(),
             TextColumn::make('primary_niche')->sortable()->searchable(),
             TextColumn::make('verification_status')->sortable()->searchable(),

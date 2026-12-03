@@ -7,6 +7,7 @@ namespace App\Features\Clients\Queries;
 use App\Features\Clients\Api\ListsCampaigns;
 use App\Features\Clients\Models\Campaign;
 use App\Features\Identity\Api\ResolvesParties;
+use Illuminate\Support\Str;
 
 final readonly class SearchCampaigns implements ListsCampaigns
 {
@@ -20,22 +21,26 @@ final readonly class SearchCampaigns implements ListsCampaigns
      */
     public function search(string $query, int $limit = 8): array
     {
+        if ($limit <= 0) {
+            return [];
+        }
+
         $like = '%'.$query.'%';
         $clientIds = $this->parties->searchIds($like);
 
         return Campaign::query()
             ->published()
-            ->with('service')
             ->where(function ($sub) use ($like, $clientIds): void {
-                $sub->where('name', 'like', $like)
-                    ->orWhere('summary', 'like', $like)
-                    ->orWhere('medium', 'like', $like)
-                    ->orWhere('channel_label', 'like', $like)
+                $sub->whereLike('name', $like)
+                    ->orWhereLike('summary', $like)
+                    ->orWhereLike('medium', $like)
+                    ->orWhereLike('channel_label', $like)
                     ->when($clientIds !== [], fn ($clientQuery) => $clientQuery->orWhereIn('client_party_id', $clientIds));
             })
             ->orderByDesc('starts_on')
+            ->orderBy('id')
             ->limit($limit)
-            ->get()
+            ->get(['id', 'name', 'summary', 'medium', 'channel_label', 'starts_on', 'client_party_id'])
             ->map(fn (Campaign $campaign): array => [
                 'id' => $campaign->id,
                 'title' => $campaign->name,
@@ -57,11 +62,16 @@ final readonly class SearchCampaigns implements ListsCampaigns
      */
     public function recent(int $limit = 12): array
     {
+        if ($limit <= 0) {
+            return [];
+        }
+
         $campaigns = Campaign::query()
             ->published()
             ->orderByDesc('starts_on')
+            ->orderBy('id')
             ->limit($limit)
-            ->get();
+            ->get(['id', 'name', 'summary', 'medium', 'channel_label', 'starts_on', 'client_party_id']);
 
         $recent = [];
 
@@ -89,5 +99,22 @@ final readonly class SearchCampaigns implements ListsCampaigns
     public function options(): array
     {
         return Campaign::query()->orderBy('name')->pluck('name', 'id')->all();
+    }
+
+    /** @return array<string, string> */
+    public function searchOptions(string $search): array
+    {
+        return Campaign::query()
+            ->whereLike('name', '%'.trim($search).'%')
+            ->orderBy('name')
+            ->orderBy('id')
+            ->limit(50)
+            ->pluck('name', 'id')
+            ->all();
+    }
+
+    public function optionLabel(string $id): ?string
+    {
+        return Str::isUuid($id) ? Campaign::query()->whereKey($id)->value('name') : null;
     }
 }

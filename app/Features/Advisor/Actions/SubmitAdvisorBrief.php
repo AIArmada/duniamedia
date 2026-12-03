@@ -8,6 +8,8 @@ use App\Features\Advisor\Models\AdvisorSession;
 use App\Features\Advisor\Persistence\WriteAdvisorSessions;
 use App\Features\Identity\Api\ManagesParties;
 use App\Features\Sales\Api\RecordsEnquiries;
+use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 final readonly class SubmitAdvisorBrief
 {
@@ -22,32 +24,44 @@ final readonly class SubmitAdvisorBrief
      */
     public function handle(AdvisorSession $session, array $contact, bool $consent): AdvisorSession
     {
-        $party = $this->parties->createWithContact([
-            'name' => (string) $contact['name'],
-            'email' => $contact['email'],
-            'phone' => $contact['phone'] ?? null,
-            'company' => $contact['company'] ?? null,
-        ]);
+        if (! $consent) {
+            throw new InvalidArgumentException('Consent is required to submit an advisor brief.');
+        }
 
-        $enquiryId = $this->enquiries->record($party->value, [
-            'source' => 'media_advisor',
-            'subject' => $this->subject($session),
-            'brief' => $this->briefText($session),
-            'consent_at' => $consent ? now()->toIso8601String() : null,
-            'budget_amount' => (float) $session->budget_amount,
-            'currency_code' => (string) $session->currency_code,
-            'metadata' => $this->metadata($session),
-        ]);
+        return DB::transaction(function () use ($session, $contact): AdvisorSession {
+            $session = AdvisorSession::query()->whereKey($session->id)->lockForUpdate()->firstOrFail();
 
-        return $this->sessions->update($session, [
-            'enquiry_id' => $enquiryId,
-            'requester_name' => (string) $contact['name'],
-            'requester_email' => (string) $contact['email'],
-            'requester_company' => $contact['company'] ?? null,
-            'requester_phone' => $contact['phone'] ?? null,
-            'submitted_at' => now(),
-            'status' => 'submitted',
-        ]);
+            if ($session->enquiry_id !== null) {
+                return $session;
+            }
+
+            $party = $this->parties->createWithContact([
+                'name' => (string) $contact['name'],
+                'email' => $contact['email'],
+                'phone' => $contact['phone'] ?? null,
+                'company' => $contact['company'] ?? null,
+            ]);
+
+            $enquiryId = $this->enquiries->record($party->value, [
+                'source' => 'media_advisor',
+                'subject' => $this->subject($session),
+                'brief' => $this->briefText($session),
+                'consent_at' => now()->toIso8601String(),
+                'budget_amount' => (float) $session->budget_amount,
+                'currency_code' => (string) $session->currency_code,
+                'metadata' => $this->metadata($session),
+            ]);
+
+            return $this->sessions->update($session, [
+                'enquiry_id' => $enquiryId,
+                'requester_name' => (string) $contact['name'],
+                'requester_email' => (string) $contact['email'],
+                'requester_company' => $contact['company'] ?? null,
+                'requester_phone' => $contact['phone'] ?? null,
+                'submitted_at' => now(),
+                'status' => 'submitted',
+            ]);
+        });
     }
 
     private function subject(AdvisorSession $session): string

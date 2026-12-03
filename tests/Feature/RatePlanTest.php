@@ -10,6 +10,7 @@ use App\Features\Sales\Support\CampaignPlans;
 use Database\Seeders\MediaCatalogueSeeder;
 use Database\Seeders\RateCardContentSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class RatePlanTest extends TestCase
@@ -30,7 +31,7 @@ class RatePlanTest extends TestCase
         $this->withSession(['_token' => 'test-token']);
 
         $entry = RateCardEntry::query()
-            ->whereHas('rateSection', fn ($query) => $query->where('key', '!=', RateCardSection::MEDIA_VALUE_KEY))
+            ->publiclyListed()
             ->where('is_plan_selectable', true)
             ->where('price_rm', '>', 0)
             ->firstOrFail();
@@ -81,8 +82,22 @@ class RatePlanTest extends TestCase
         $reference = RateCardEntry::query()->whereHas('rateSection', fn ($query) => $query->where('key', RateCardSection::MEDIA_VALUE_KEY))->firstOrFail();
         $investment = RateCardEntry::query()->whereHas('rateSection', fn ($query) => $query->where('key', 'zoomerz-sponsorship-media-investment'))->firstOrFail();
 
-        $preview = app(PresentsRateLines::class)->preview();
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        try {
+            $preview = app(PresentsRateLines::class)->preview();
+            $sectionQueries = array_filter(DB::getQueryLog(), fn (array $query): bool => preg_match('/^select\\s+\\*\\s+from\\s+["`]?rate_card_sections\\b/i', $query['query']) === 1);
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+
         $this->assertNotEmpty($preview);
+        $this->assertCount(1, $sectionQueries);
+        $rates = app(PresentsRateLines::class)->findMany($investment->id, $reference->id, $investment->id, 'invalid');
+        $this->assertSame([$investment->id], array_keys($rates));
+        $this->assertTrue($rates[$investment->id]->isPriced());
         $homepage = $this->get('/')->assertOk();
         foreach ($preview as $line) {
             $homepage->assertSee(route('plans.rate.add', $line->id), false);

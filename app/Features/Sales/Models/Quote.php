@@ -31,6 +31,7 @@ class Quote extends BaseModel
         return $this->belongsTo(Enquiry::class);
     }
 
+    /** @return HasMany<QuoteLine, $this> */
     public function lines(): HasMany
     {
         return $this->hasMany(QuoteLine::class);

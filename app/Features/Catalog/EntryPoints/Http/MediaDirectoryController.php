@@ -10,6 +10,7 @@ use App\Features\Catalog\Support\RateCardPresenter;
 use App\Features\Identity\Api\ResolvesParties;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Collection;
 
 class MediaDirectoryController extends Controller
 {
@@ -51,12 +52,14 @@ class MediaDirectoryController extends Controller
 
                 return str_contains($haystack, mb_strtolower($query));
             }))
-            ->map(function (array $owner): array {
-                $owner['has_owner_filter'] = app(ResolvesParties::class)->idForSlug($owner['slug']) !== null;
-
-                return $owner;
-            })
             ->values();
+
+        $ownerIds = app(ResolvesParties::class)->idsBySlugs(...$owners->pluck('slug')->all());
+        $owners = $owners->map(function (array $owner) use ($ownerIds): array {
+            $owner['has_owner_filter'] = isset($ownerIds[$owner['slug']]);
+
+            return $owner;
+        });
 
         return view('pages.media-owners', [
             'owners' => $owners,
@@ -113,36 +116,16 @@ class MediaDirectoryController extends Controller
 
     public function showChannel(string $channel)
     {
-        $channelData = MediaDirectory::channelData($channel);
-
-        if ($channelData === null) {
-            abort(404);
-        }
-
         $property = MediaDirectory::propertyBySlug($channel);
 
         if ($property === null) {
             abort(404);
         }
 
-        $sections = RateCardPresenter::forChannel($property->id);
+        $channelData = MediaDirectory::channelData($property);
+        $sections = RateCardPresenter::forChannel($property);
         $rateCards = MediaDirectory::rateCardsForProperty($property);
-        $visualAssets = RateCardAsset::query()
-            ->whereIn('product_id', $rateCards->map(fn ($offer) => $offer->product->id)->all())
-            ->whereIn('kind', ['official', 'photo'])
-            ->orderBy('sort_order')
-            ->limit(12)
-            ->get()
-            ->map(fn (RateCardAsset $asset): array => [
-                'path' => $asset->path,
-                'alt' => $asset->alt,
-                'caption' => $asset->caption,
-                'source_url' => $asset->source_url,
-                'source_label' => $asset->source_label,
-                'credit' => $asset->credit,
-                'is_illustrative' => $asset->is_illustrative,
-            ])
-            ->all();
+        $visualAssets = $this->visualAssets($rateCards);
         $siblings = MediaDirectory::siblingChannels($property);
         $view = view()->exists('pages.channels.'.$channel) ? 'pages.channels.'.$channel : 'pages.media-channel';
         $entryCount = collect($sections)->sum(fn (array $section): int => count($section['entries']));
@@ -188,24 +171,9 @@ class MediaDirectoryController extends Controller
         $property = MediaDirectory::property($owner, $channel);
         $channelData['medium'] = $property?->medium;
         $channelData['logo'] = $property?->displayLogo() ?: ($channelData['logo'] ?? null);
-        $sections = $property === null ? [] : RateCardPresenter::forChannel($property->id);
+        $sections = $property === null ? [] : RateCardPresenter::forChannel($property);
         $rateCards = MediaDirectory::rateCards($owner, $channel);
-        $visualAssets = RateCardAsset::query()
-            ->whereIn('product_id', $rateCards->map(fn ($offer) => $offer->product->id)->all())
-            ->whereIn('kind', ['official', 'photo'])
-            ->orderBy('sort_order')
-            ->limit(12)
-            ->get()
-            ->map(fn (RateCardAsset $asset): array => [
-                'path' => $asset->path,
-                'alt' => $asset->alt,
-                'caption' => $asset->caption,
-                'source_url' => $asset->source_url,
-                'source_label' => $asset->source_label,
-                'credit' => $asset->credit,
-                'is_illustrative' => $asset->is_illustrative,
-            ])
-            ->all();
+        $visualAssets = $this->visualAssets($rateCards);
         $nestedView = 'pages.channels.'.$owner.'.'.$channel;
         $flatView = 'pages.channels.'.MediaDirectory::mediaKey($owner, $channel);
         $view = match (true) {
@@ -231,5 +199,31 @@ class MediaDirectoryController extends Controller
             ],
             'pageTitle' => $channelData['name'].' — '.$ownerData['name'].' | Dunia Media',
         ]);
+    }
+
+    private function visualAssets(Collection $rateCards): array
+    {
+        if ($rateCards->isEmpty()) {
+            return [];
+        }
+
+        return RateCardAsset::query()
+            ->whereIn('product_id', $rateCards->map(fn ($offer) => $offer->product->id)->all())
+            ->publiclyVisible()
+            ->whereIn('kind', ['official', 'photo'])
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->limit(12)
+            ->get()
+            ->map(fn (RateCardAsset $asset): array => [
+                'path' => $asset->path,
+                'alt' => $asset->alt,
+                'caption' => $asset->caption,
+                'source_url' => $asset->source_url,
+                'source_label' => $asset->source_label,
+                'credit' => $asset->credit,
+                'is_illustrative' => $asset->is_illustrative,
+            ])
+            ->all();
     }
 }

@@ -7,32 +7,66 @@ namespace App\Features\Catalog\Queries;
 use App\Features\Catalog\Api\PresentsRateLines;
 use App\Features\Catalog\Api\RateLineView;
 use App\Features\Catalog\Models\RateCardEntry;
-use App\Features\Catalog\Models\RateCardSection;
 use App\Features\Catalog\Support\MediaImage;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
 
 final readonly class PresentRateLines implements PresentsRateLines
 {
     public function find(string $rateLineId): ?RateLineView
     {
-        $entry = RateCardEntry::query()
-            ->with(['rateSection.channels', 'rateSection.product.mediaProfile'])
-            ->find($rateLineId);
+        return $this->findMany($rateLineId)[$rateLineId] ?? null;
+    }
 
-        return $entry === null ? null : $this->present($entry);
+    /** @return array<string, RateLineView> */
+    public function findMany(string ...$rateLineIds): array
+    {
+        $ids = array_values(array_unique(array_filter($rateLineIds, Str::isUuid(...))));
+
+        if ($ids === []) {
+            return [];
+        }
+
+        $views = [];
+
+        foreach ($this->publicRates()->whereKey($ids)->get() as $entry) {
+            $view = $this->present($entry);
+
+            if ($view !== null) {
+                $views[$entry->id] = $view;
+            }
+        }
+
+        return $views;
     }
 
     public function preview(): array
     {
-        $views = [];
+        $ids = [];
 
         foreach (['TV & Broadcast', 'Radio', 'Outdoor', 'Digital', 'Print'] as $medium) {
-            $entry = $this->publicRates()
+            $id = $this->publicRates()
                 ->whereHas('rateSection.channels', fn (Builder $channel) => $channel->where('is_public', true)->where('medium', $medium))
                 ->where('price_rm', '>', 0)
                 ->orderBy('sort_order')
                 ->orderBy('id')
-                ->first();
+                ->toBase()
+                ->value('id');
+
+            if ($id !== null) {
+                $ids[] = $id;
+            }
+        }
+
+        if ($ids === []) {
+            return [];
+        }
+
+        $entries = $this->publicRates()->whereKey(array_values(array_unique($ids)))->get()->keyBy('id');
+        $views = [];
+
+        foreach ($ids as $id) {
+            $entry = $entries->get($id);
 
             if ($entry !== null && ($view = $this->present($entry)) !== null) {
                 $views[] = $view;
@@ -44,15 +78,19 @@ final readonly class PresentRateLines implements PresentsRateLines
 
     public function search(string $query, int $limit = 6): array
     {
+        if ($limit <= 0) {
+            return [];
+        }
+
         $like = '%'.$query.'%';
 
         return $this->publicRates()
-            ->where(fn (Builder $match) => $match->where('item', 'like', $like)
-                ->orWhere('unit', 'like', $like)
+            ->where(fn (Builder $match) => $match->whereLike('item', $like)
+                ->orWhereLike('unit', $like)
                 ->orWhereHas('rateSection', fn (Builder $section) => $section
-                    ->where('title', 'like', $like)
-                    ->orWhereHas('product', fn (Builder $product) => $product->where('name', 'like', $like))
-                    ->orWhereHas('channels', fn (Builder $channel) => $channel->where('is_public', true)->where('name', 'like', $like))))
+                    ->whereLike('title', $like)
+                    ->orWhereHas('product', fn (Builder $product) => $product->whereLike('name', $like))
+                    ->orWhereHas('channels', fn (Builder $channel) => $channel->where('is_public', true)->whereLike('name', $like))))
             ->orderBy('sort_order')
             ->orderBy('id')
             ->limit($limit)
@@ -69,9 +107,7 @@ final readonly class PresentRateLines implements PresentsRateLines
     private function publicRates(): Builder
     {
         return RateCardEntry::query()
-            ->whereHas('rateSection', fn (Builder $section) => $section->where('key', '!=', RateCardSection::MEDIA_VALUE_KEY))
-            ->whereHas('rateSection.product', fn (Builder $product) => $product->where('status', 'active'))
-            ->whereHas('rateSection.channels', fn (Builder $channel) => $channel->where('is_public', true))
+            ->publiclyListed()
             ->with(['rateSection.channels' => fn ($channels) => $channels->where('is_public', true), 'rateSection.product.mediaProfile']);
     }
 

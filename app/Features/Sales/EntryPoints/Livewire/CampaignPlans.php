@@ -50,7 +50,7 @@ class CampaignPlans extends Component
         $plans = app(PlanService::class);
         $plan = $plans->find($instance);
 
-        abort_unless($plan, 404);
+        abort_unless($plan !== null, 404);
 
         $plans->delete($plan);
     }

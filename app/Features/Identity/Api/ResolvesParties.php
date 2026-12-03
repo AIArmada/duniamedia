@@ -20,7 +20,13 @@ interface ResolvesParties
 
     public function idForSlug(string $slug): ?string;
 
+    /** @return array<string, string> */
+    public function idsBySlugs(string ...$slugs): array;
+
     public function displayName(string $id): ?string;
+
+    /** @return array<string, string> */
+    public function displayNamesByIds(string ...$ids): array;
 
     public function logoUrl(string $id): ?string;
 

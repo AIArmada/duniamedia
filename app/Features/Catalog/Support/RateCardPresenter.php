@@ -6,8 +6,10 @@ namespace App\Features\Catalog\Support;
 
 use App\Features\Catalog\Models\MediaProfile;
 use App\Features\Catalog\Models\MediaProperty;
+use App\Features\Catalog\Models\RateCardEntry;
 use App\Features\Catalog\Models\RateCardSection;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Str;
 
 final class RateCardPresenter
 {
@@ -16,10 +18,17 @@ final class RateCardPresenter
      */
     public static function forProduct(string $productId): array
     {
+        if (! Str::isUuid($productId)) {
+            return [];
+        }
+
         $sections = RateCardSection::query()
             ->where('product_id', $productId)
-            ->with(['channels', 'entries', 'product.mediaProfile'])
+            ->whereHas('product', fn ($query) => $query->where('status', 'active'))
+            ->where(fn ($query) => $query->whereDoesntHave('channels')->orWhereHas('channels', fn ($channel) => $channel->where('media_properties.is_public', true)))
+            ->with(['channels' => fn ($query) => $query->where('media_properties.is_public', true), 'entries', 'product.mediaProfile'])
             ->orderBy('sort_order')
+            ->orderBy('id')
             ->get();
 
         return self::present($sections);
@@ -28,22 +37,29 @@ final class RateCardPresenter
     /**
      * @return list<array<string, mixed>>
      */
-    public static function forChannel(string $mediaPropertyId): array
+    public static function forChannel(MediaProperty $property): array
     {
-        $property = MediaProperty::query()->find($mediaPropertyId);
+        if (! $property->is_public) {
+            return [];
+        }
 
         $sections = RateCardSection::query()
-            ->whereHas('channels', fn ($query) => $query->where('media_properties.id', $mediaPropertyId)->where('media_properties.is_public', true))
+            ->whereHas('channels', fn ($query) => $query->where('media_properties.id', $property->id)->where('media_properties.is_public', true))
             ->whereHas('product', fn ($query) => $query->where('status', 'active'))
-            ->with(['channels', 'entries', 'product.mediaProfile'])
+            ->with(['channels' => fn ($query) => $query->where('media_properties.is_public', true), 'entries', 'product.mediaProfile'])
             ->orderBy('sort_order')
+            ->orderBy('id')
             ->get();
 
         $isGroupFallback = false;
 
-        if ($sections->isEmpty() && $property !== null) {
+        if ($sections->isEmpty()) {
             $sections = self::groupFallbackSections($property);
             $isGroupFallback = $sections->isNotEmpty();
+
+            if ($isGroupFallback) {
+                $sections->load(['channels' => fn ($query) => $query->where('media_properties.is_public', true), 'entries', 'product.mediaProfile']);
+            }
         }
 
         $presented = self::present($sections);
@@ -63,7 +79,7 @@ final class RateCardPresenter
      */
     private static function groupFallbackSections(MediaProperty $property): Collection
     {
-        $profiles = $property->decks()->with('channels')->get();
+        $profiles = $property->decks()->get(['media_profiles.id', 'media_profiles.product_id']);
         $productIds = $profiles->pluck('product_id')->filter()->unique()->all();
 
         if ($productIds === []) {
@@ -72,11 +88,15 @@ final class RateCardPresenter
 
         $sections = RateCardSection::query()
             ->whereIn('product_id', $productIds)
-            ->whereHas('channels', fn ($query) => $query->where('media_properties.slug', 'like', '%-group'))
+            ->whereHas('channels', fn ($query) => $query->where('media_properties.slug', 'like', '%-group')->where('media_properties.is_public', true))
             ->whereHas('product', fn ($query) => $query->where('status', 'active'))
-            ->with(['channels', 'entries', 'product.mediaProfile'])
             ->orderBy('sort_order')
+            ->orderBy('id')
             ->get();
+
+        if ($sections->isEmpty()) {
+            return $sections;
+        }
 
         $keywords = match ($property->medium) {
             'Radio', 'Podcast' => ['radio', 'audio', 'ros', 'jingle', 'live read', 'station'],
@@ -103,6 +123,8 @@ final class RateCardPresenter
             return $filtered->values();
         }
 
+        $profiles->load(['channels' => fn ($query) => $query->where('media_properties.is_public', true)->select(['media_properties.id', 'media_properties.medium'])]);
+
         $deckMediums = $profiles
             ->flatMap(fn (MediaProfile $profile) => $profile->channels->pluck('medium'))
             ->filter()
@@ -124,7 +146,10 @@ final class RateCardPresenter
         return $sections->map(function (RateCardSection $section): array {
             $product = $section->product;
             $profile = $product?->getRelationValue('mediaProfile');
-            $entries = $section->entries->map(fn ($entry): array => [
+            $entries = $section->entries
+                ->filter(fn (RateCardEntry $entry): bool => $entry->product_id === $section->product_id)
+                ->values()
+                ->map(fn (RateCardEntry $entry): array => [
                 'id' => $entry->id,
                 'item' => $entry->item,
                 'unit' => $entry->unit,

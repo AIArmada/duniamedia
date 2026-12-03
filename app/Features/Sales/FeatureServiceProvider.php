@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Features\Sales;
 
+use AIArmada\Orders\Contracts\OrderPaymentLifecycle;
 use AIArmada\Orders\Events\OrderCanceled;
+use App\Features\Inventory\Api\ReservesCapacity;
+use App\Features\Sales\Actions\ApplyBookingPaymentLifecycle;
 use App\Features\Sales\Actions\CreateCampaignPlanFromMix;
 use App\Features\Sales\Actions\RecordEnquiry;
 use App\Features\Sales\Api\CreatesCampaignPlans;
@@ -25,6 +28,8 @@ final class FeatureServiceProvider extends FeatureModule
     public function boot(): void
     {
         parent::boot();
+
+        $this->app->extend(OrderPaymentLifecycle::class, fn (OrderPaymentLifecycle $lifecycle): OrderPaymentLifecycle => new ApplyBookingPaymentLifecycle($lifecycle, $this->app->make(ReservesCapacity::class)));
 
         Event::listen(OrderCanceled::class, ReleaseOrderCapacity::class);
 

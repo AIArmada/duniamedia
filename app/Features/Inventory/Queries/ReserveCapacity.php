@@ -9,6 +9,8 @@ use AIArmada\Inventory\Data\ScopedCapacityLine;
 use App\Features\Inventory\Actions\EnsureCapacityPool;
 use App\Features\Inventory\Api\ReservesCapacity;
 use App\Features\Inventory\Models\InventoryWindow;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 final readonly class ReserveCapacity implements ReservesCapacity
@@ -23,19 +25,23 @@ final readonly class ReserveCapacity implements ReservesCapacity
      */
     public function poolForWindow(string $inventoryWindowId): array
     {
-        $window = InventoryWindow::query()->find($inventoryWindowId);
-
-        if ($window === null) {
+        if (! Str::isUuid($inventoryWindowId)) {
             throw new RuntimeException("Inventory window {$inventoryWindowId} was not found.");
         }
 
-        $pool = $this->capacity->handle($window);
+        return DB::transaction(function () use ($inventoryWindowId): array {
+            $window = InventoryWindow::query()->lockForUpdate()->find($inventoryWindowId);
 
-        return [
-            'resource_key' => $pool->resource_key,
-            'scope_key' => $pool->scope_key,
-            'capacity' => (int) $pool->capacity,
-        ];
+            if ($window === null) {
+                throw new RuntimeException("Inventory window {$inventoryWindowId} was not found.");
+            }
+
+            if ($window->status !== 'open' || $window->closed_at !== null || $window->ends_at <= now() || $window->ends_at <= $window->starts_at) {
+                throw new RuntimeException('Inventory window is not available for new reservations.');
+            }
+
+            return $this->capacity->handle($window);
+        });
     }
 
     /**
@@ -76,9 +82,17 @@ final readonly class ReserveCapacity implements ReservesCapacity
 
     public function commitIfHeld(string $reference, string $orderId): void
     {
-        if (in_array($this->state($reference), ['held', 'committed'], true)) {
-            $this->reservations->commit($reference, $orderId);
+        $state = $this->state($reference);
+
+        if ($state === 'not_found') {
+            return;
         }
+
+        if (! in_array($state, ['held', 'committed'], true)) {
+            throw new RuntimeException('Order capacity is no longer available for commitment.');
+        }
+
+        $this->reservations->commit($reference, $orderId);
     }
 
     public function state(string $reference): string

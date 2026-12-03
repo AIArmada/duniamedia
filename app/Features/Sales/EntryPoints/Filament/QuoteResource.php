@@ -11,6 +11,7 @@ use App\Features\Sales\Actions\AcceptQuote;
 use App\Features\Sales\EntryPoints\Filament\QuoteResource\Pages;
 use App\Features\Sales\Models\Quote;
 use App\Shared\Filament\HasResourcePermissions;
+use App\Shared\Filament\PageRecordLabels;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
@@ -41,11 +42,13 @@ class QuoteResource extends Resource
     {
         return $schema->components([
             Select::make('enquiry_id')->relationship('enquiry', 'subject')->searchable()->preload(),
-            Select::make('campaign_id')->label('Campaign')->options(fn (): array => app(ListsCampaigns::class)->options())->searchable(),
-            Select::make('seller_party_id')->options(fn (): array => app(ListsParties::class)->options())->searchable()->required(),
-            Select::make('buyer_party_id')->options(fn (): array => app(ListsParties::class)->options())->searchable()->required(),
+            Select::make('campaign_id')->label('Campaign')->searchable()
+                ->getSearchResultsUsing(fn (string $search): array => app(ListsCampaigns::class)->searchOptions($search))
+                ->getOptionLabelUsing(fn (mixed $value): ?string => is_string($value) ? app(ListsCampaigns::class)->optionLabel($value) : null),
+            Select::make('seller_party_id')->searchable()->getSearchResultsUsing(fn (string $search): array => app(ListsParties::class)->searchOptions($search))->getOptionLabelUsing(fn (mixed $value): ?string => is_string($value) ? app(ListsParties::class)->optionLabel($value) : null)->required(),
+            Select::make('buyer_party_id')->searchable()->getSearchResultsUsing(fn (string $search): array => app(ListsParties::class)->searchOptions($search))->getOptionLabelUsing(fn (mixed $value): ?string => is_string($value) ? app(ListsParties::class)->optionLabel($value) : null)->required(),
             TextInput::make('quote_number')->required()->maxLength(255),
-            TextInput::make('currency_code')->maxLength(3)->default('MYR'),
+            Select::make('currency_code')->options(['MYR' => 'MYR'])->default('MYR')->required(),
             Select::make('status')->options(['requested' => 'requested', 'draft' => 'draft', 'sent' => 'sent', 'accepted' => 'accepted', 'declined' => 'declined', 'expired' => 'expired'])->required(),
             Select::make('price_visibility')->options(['private' => 'private', 'public' => 'public'])->required(),
             DatePicker::make('valid_until'),
@@ -62,7 +65,7 @@ class QuoteResource extends Resource
     {
         return $table->columns([
             TextColumn::make('quote_number')->sortable()->searchable(),
-            TextColumn::make('buyer_name')->label('Buyer')->state(fn (Quote $record): ?string => $record->buyer_party_id === null ? null : app(ResolvesParties::class)->displayName($record->buyer_party_id)),
+            TextColumn::make('buyer_name')->label('Buyer')->state(PageRecordLabels::using('buyer_party_id', fn (string ...$ids): array => app(ResolvesParties::class)->displayNamesByIds(...$ids))),
             TextColumn::make('status')->sortable()->searchable(),
             TextColumn::make('price_visibility')->sortable(),
             TextColumn::make('valid_until')->sortable(),
@@ -73,7 +76,7 @@ class QuoteResource extends Resource
                 ->label('Accept & create order')
                 ->icon('heroicon-o-check-circle')
                 ->requiresConfirmation()
-                ->visible(fn (Quote $record): bool => $record->order_id === null && ! in_array($record->status, ['declined', 'expired'], true))
+                ->visible(fn (Quote $record): bool => $record->order_id === null && $record->currency_code === 'MYR' && ! $record->isExpired() && ! in_array($record->status, ['declined', 'expired'], true))
                 ->action(function (Quote $record, AcceptQuote $acceptQuote): void {
                     $actor = auth()->user();
 
@@ -84,7 +87,7 @@ class QuoteResource extends Resource
                     $acceptQuote->execute($record->id, $actor->party_id);
                 })
                 ->successNotificationTitle('Order created'),
-            EditAction::make(),
+            EditAction::make()->visible(fn (Quote $record): bool => $record->order_id === null),
         ])->defaultSort('created_at', 'desc');
     }
 

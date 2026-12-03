@@ -23,6 +23,15 @@ return new class extends Migration
             $table->string('confidence')->nullable();
             $table->text('notes')->nullable();
             $table->text('source_text')->nullable();
+            $table->foreignUuid('section_id')->nullable()->index();
+            $table->string('table_key')->nullable()->index();
+            $table->string('row_label')->nullable();
+            $table->string('column_label')->nullable();
+            $table->unsignedInteger('sort_order')->default(0);
+            $table->boolean('is_package')->default(false);
+            $table->string('validity')->nullable();
+            $table->text('terms')->nullable();
+            $table->boolean('is_plan_selectable')->default(true)->index();
             $table->timestampsTz();
         });
 
@@ -36,11 +45,5 @@ return new class extends Migration
             $table->text('raw')->nullable();
             $table->timestampsTz();
         });
-    }
-
-    public function down(): void
-    {
-        Schema::dropIfExists('rate_card_notes');
-        Schema::dropIfExists('rate_card_entries');
     }
 };
