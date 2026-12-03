@@ -124,7 +124,7 @@ final readonly class PresentMedia implements PresentsMedia
                         ->whereLike('channel_label', $like)
                         ->orWhereLike('location_label', $like)
                         ->orWhereLike('audience_label', $like)
-                        ->orWhereIn('media_owner_party_id', $this->parties->searchIdQuery($like))));
+                        ->orWhereIn('media_owner_party_id', $this->parties->searchIds($like))));
             })
             ->latest('published_at')
             ->orderBy('id')

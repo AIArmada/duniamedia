@@ -9,8 +9,12 @@ use App\Features\Catalog\Api\RegistersMediaAssets;
 use App\Features\Catalog\EntryPoints\Livewire\MediaExplorer;
 use App\Features\Catalog\Support\MediaDirectory;
 use App\Features\Clients\Api\ListsCampaigns;
+use App\Features\Clients\Api\ListsClientParties;
+use App\Features\Clients\Api\ListsServices;
 use App\Features\Clients\EntryPoints\Livewire\WorkExplorer;
 use App\Features\Clients\Models\Campaign;
+use App\Features\Clients\Models\ClientReference;
+use App\Features\Clients\Models\Service;
 use App\Features\Clients\Support\ClientWork;
 use App\Features\Creators\Api\ListsCreators;
 use App\Features\Creators\EntryPoints\Livewire\CreatorExplorer;
@@ -39,6 +43,47 @@ class PublicExperienceTest extends TestCase
 {
     use CreatesMediaOffers;
     use RefreshDatabase;
+
+    public function test_client_and_service_directories_select_only_summary_columns(): void
+    {
+        $party = Party::factory()->create(['display_name' => 'Original Client']);
+        ClientReference::query()->create([
+            'client_party_id' => $party->id,
+            'reference_type' => 'client_logo',
+            'permission_granted' => true,
+            'public_label' => 'Public Client',
+        ]);
+
+        $service = Service::query()->create([
+            'service_code' => 'public-service',
+            'slug' => 'public-service',
+            'name' => 'Public Service',
+            'category' => 'Media',
+            'summary' => 'Service summary',
+            'status' => 'published',
+        ]);
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        try {
+            $clients = app(ListsClientParties::class)->clientParties();
+            $services = app(ListsServices::class)->published();
+            $reads = array_values(array_filter(DB::getQueryLog(), fn (array $query): bool => str_contains(strtolower($query['query']), 'from "client_references"') || str_contains(strtolower($query['query']), 'from "services"')));
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+
+        $this->assertSame($party->id, $clients[0]->id);
+        $this->assertSame('Public Client', $clients[0]->displayName);
+        $this->assertSame($service->id, $services[0]->id);
+        $this->assertSame('Service summary', $services[0]->summary);
+        $this->assertCount(2, $reads);
+        foreach ($reads as $read) {
+            $this->assertStringNotContainsString('select *', strtolower($read['query']));
+        }
+    }
 
     public function test_creator_options_resolve_names_in_one_party_query(): void
     {
@@ -85,7 +130,7 @@ class PublicExperienceTest extends TestCase
 
             $search = $creators->search('projection test creator', 1);
             $active = $creators->active(1);
-            $reads = array_values(array_filter(DB::getQueryLog(), fn (array $query): bool => str_contains(strtolower($query['query']), 'from "creator_profiles"')));
+            $reads = array_filter(DB::getQueryLog(), fn (array $query): bool => str_contains(strtolower($query['query']), 'from "creator_profiles"'));
         } finally {
             DB::disableQueryLog();
             DB::flushQueryLog();
@@ -95,9 +140,6 @@ class PublicExperienceTest extends TestCase
         foreach ($reads as $read) {
             $this->assertStringNotContainsString('select *', strtolower($read['query']));
         }
-
-        $this->assertStringContainsString('select "id" from "parties"', strtolower($reads[0]['query']));
-        $this->assertNotContains($party->id, $reads[0]['bindings']);
 
         $this->assertSame($profile->id, $search[0]->id);
         $this->assertSame($profile->id, $active[0]->id);
@@ -167,9 +209,6 @@ class PublicExperienceTest extends TestCase
         foreach ($reads as $read) {
             $this->assertStringNotContainsString('select *', strtolower($read['query']));
         }
-
-        $this->assertStringContainsString('select "id" from "parties"', strtolower($reads[0]['query']));
-        $this->assertNotContains($party->id, $reads[0]['bindings']);
 
         $this->assertSame($campaign->id, $search[0]['id']);
         $this->assertSame($campaign->id, $recent[0]['id']);

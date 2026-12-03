@@ -7,7 +7,6 @@ namespace App\Features\Identity\Queries;
 use App\Features\Identity\Api\PartySummary;
 use App\Features\Identity\Api\ResolvesParties;
 use App\Features\Identity\Models\Party;
-use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Str;
 
 final readonly class FindParties implements ResolvesParties
@@ -85,12 +84,15 @@ final readonly class FindParties implements ResolvesParties
         return $url === '' ? null : $url;
     }
 
-    public function searchIdQuery(string $like): Builder
+    /**
+     * @return list<string>
+     */
+    public function searchIds(string $like): array
     {
         return Party::query()
-            ->select('id')
             ->whereLike('display_name', $like)
-            ->toBase();
+            ->pluck('id')
+            ->all();
     }
 
     private function summarise(Party $party): PartySummary

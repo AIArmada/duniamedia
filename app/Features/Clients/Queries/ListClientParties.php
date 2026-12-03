@@ -20,7 +20,7 @@ final readonly class ListClientParties implements ListsClientParties
     {
         $references = ClientReference::query()
             ->orderBy('sort_order')
-            ->get()
+            ->get(['client_party_id', 'public_label'])
             ->keyBy('client_party_id');
 
         $summaries = $this->parties->summariesByIds(...$references->keys()->all());

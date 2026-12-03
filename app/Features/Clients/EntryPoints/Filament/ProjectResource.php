@@ -62,7 +62,7 @@ class ProjectResource extends Resource
             TextColumn::make('project_name')->sortable()->searchable(),
             TextColumn::make('client_party_id')->label('Client')
                 ->state(PageRecordLabels::using('client_party_id', fn (string ...$ids): array => app(ResolvesParties::class)->displayNamesByIds(...$ids), '—'))
-                ->searchable(query: fn (Builder $query, string $search): Builder => $query->whereIn('client_party_id', app(ResolvesParties::class)->searchIdQuery('%'.$search.'%'))),
+                ->searchable(query: fn (Builder $query, string $search): Builder => $query->whereIn('client_party_id', app(ResolvesParties::class)->searchIds('%'.$search.'%'))),
             TextColumn::make('category')->sortable()->searchable(),
             TextColumn::make('status')->sortable()->searchable(),
             TextColumn::make('sort_order')->sortable(),

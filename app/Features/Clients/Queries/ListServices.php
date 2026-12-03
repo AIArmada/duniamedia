@@ -20,7 +20,7 @@ final readonly class ListServices implements ListsServices
             ->orderByDesc('is_featured')
             ->orderBy('sort_order')
             ->orderBy('name')
-            ->get()
+            ->get(['id', 'slug', 'name', 'category', 'summary'])
             ->map(fn (Service $service): ServiceSummary => new ServiceSummary(
                 id: $service->id,
                 slug: $service->slug,
