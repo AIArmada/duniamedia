@@ -11,6 +11,7 @@ use App\Features\Catalog\Support\MediaDirectory;
 use App\Features\Clients\Api\ListsCampaigns;
 use App\Features\Clients\Api\ListsClientParties;
 use App\Features\Clients\Api\ListsServices;
+use App\Features\Clients\EntryPoints\Http\PublicController;
 use App\Features\Clients\EntryPoints\Livewire\WorkExplorer;
 use App\Features\Clients\Models\Campaign;
 use App\Features\Clients\Models\ClientReference;
@@ -215,6 +216,51 @@ class PublicExperienceTest extends TestCase
         $this->assertSame($party->id, $search[0]['client_id']);
         $this->assertSame('A public campaign summary', $recent[0]['description']);
         $this->assertSame(2026, $recent[0]['year']);
+    }
+
+    public function test_work_page_aggregates_published_campaigns_without_hydrating_records(): void
+    {
+        $first = Party::factory()->create(['slug' => 'first-work-client']);
+        $second = Party::factory()->create(['slug' => 'second-work-client']);
+
+        foreach ([
+            [$first, 'Radio', true],
+            [$first, 'Radio', true],
+            [$first, 'Outdoor', true],
+            [$second, 'Radio', true],
+            [$second, null, true],
+            [$second, '', true],
+            [$second, 'Print', false],
+        ] as $index => [$party, $medium, $published]) {
+            Campaign::query()->create([
+                'client_party_id' => $party->id,
+                'advertiser_party_id' => $party->id,
+                'name' => 'Campaign '.$index,
+                'campaign_code' => 'aggregate-'.$index,
+                'slug' => 'aggregate-'.$index,
+                'medium' => $medium,
+                'published_at' => $published ? now() : null,
+            ]);
+        }
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        try {
+            $data = app(PublicController::class)->work()->getData();
+            $reads = array_values(array_filter(DB::getQueryLog(), fn (array $query): bool => str_contains(strtolower($query['query']), 'from "campaigns"')));
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+
+        $this->assertEquals(['first-work-client' => 3, 'second-work-client' => 3], $data['campaignCounts']->all());
+        $this->assertSame(6, $data['stats']['campaigns']);
+        $this->assertSame(2, $data['stats']['mediums']);
+        $this->assertCount(1, $reads);
+        $this->assertStringContainsString('count(*)', strtolower($reads[0]['query']));
+        $this->assertStringContainsString('group by', strtolower($reads[0]['query']));
+        $this->assertStringNotContainsString('select *', strtolower($reads[0]['query']));
     }
 
     public function test_work_explorer_filters_complete_calendar_years(): void
