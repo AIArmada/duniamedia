@@ -273,6 +273,64 @@ class OrderFlowTest extends TestCase
             ->find('order:'.$order->order_number)->state);
     }
 
+    public function test_quote_acceptance_rejects_mismatched_inventory_placements(): void
+    {
+        $this->seed(TaxSeeder::class);
+        $seller = Party::factory()->create(['status' => 'active']);
+        PartyRole::query()->create(['party_id' => $seller->id, 'role_code' => 'seller']);
+        $property = MediaProperty::query()->create([
+            'property_type' => 'channel',
+            'name' => 'Placement isolation',
+            'slug' => 'placement-isolation',
+            'status' => 'active',
+        ]);
+        $placements = [];
+
+        foreach (['expected', 'other'] as $name) {
+            $placements[$name] = Placement::query()->create([
+                'media_property_id' => $property->id,
+                'placement_code' => $name,
+                'name' => $name,
+                'placement_type' => 'Outdoor',
+                'status' => 'active',
+            ]);
+        }
+
+        $pool = InventoryPool::query()->create([
+            'placement_id' => $placements['expected']->id,
+            'unit_code' => 'spot',
+            'capacity_model' => 'quantity',
+        ]);
+        $window = InventoryWindow::query()->create([
+            'pool_id' => $pool->id,
+            'starts_at' => now(),
+            'ends_at' => now()->addMonth(),
+            'capacity' => 3,
+        ]);
+
+        foreach ([$placements['other']->id, null] as $placementId) {
+            $product = $this->createMediaOffer([], [
+                'placement_id' => $placementId,
+                'inventory_window_id' => $window->id,
+            ]);
+            $quote = Quote::factory()->create(['seller_party_id' => $seller->id]);
+            QuoteLine::factory()->create(['quote_id' => $quote->id, 'product_id' => $product->id, 'unit_price' => 100]);
+
+            try {
+                app(AcceptQuote::class)->execute($quote->id, $seller->id);
+                $this->fail('A quote must reserve capacity for the quoted placement.');
+            } catch (\RuntimeException $exception) {
+                $this->assertSame('Quoted placements must match their inventory windows.', $exception->getMessage());
+            }
+
+            $this->assertNull($quote->fresh()->order_id);
+        }
+
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('bookings', 0);
+        $this->assertNull(app(ScopedCapacityReservationServiceInterface::class)->available('placement:'.$placements['expected']->id, 'window:'.$window->id));
+    }
+
     public function test_invalid_quote_quantities_and_empty_quotes_cannot_create_orders(): void
     {
         $seller = Party::factory()->create(['status' => 'active']);

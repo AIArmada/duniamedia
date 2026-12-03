@@ -171,14 +171,23 @@ final readonly class AcceptQuote
     private function holdCapacity(Order $order, Quote $quote, array $profiles): void
     {
         $quantities = [];
+        $placements = [];
 
         foreach ($quote->lines as $line) {
-            $windowId = $line->product_id === null ? null : ($profiles[$line->product_id]['inventory_window_id'] ?? null);
+            $profile = $line->product_id === null ? [] : ($profiles[$line->product_id] ?? []);
+            $windowId = $profile['inventory_window_id'] ?? null;
 
             if ($windowId === null) {
                 continue;
             }
 
+            $placementId = $profile['placement_id'] ?? null;
+
+            if ($placementId === null || (isset($placements[$windowId]) && $placements[$windowId] !== $placementId)) {
+                throw new RuntimeException('Quoted placements must match their inventory windows.');
+            }
+
+            $placements[$windowId] = $placementId;
             $quantity = (int) $line->quantity;
             $prior = $quantities[$windowId] ?? 0;
 
@@ -194,6 +203,11 @@ final readonly class AcceptQuote
 
         foreach ($quantities as $windowId => $quantity) {
             $pool = $this->capacity->poolForWindow($windowId);
+
+            if ($pool['resource_key'] !== 'placement:'.$placements[$windowId]) {
+                throw new RuntimeException('Quoted placements must match their inventory windows.');
+            }
+
             $lines[] = [
                 'resource_key' => $pool['resource_key'],
                 'scope_key' => $pool['scope_key'],
