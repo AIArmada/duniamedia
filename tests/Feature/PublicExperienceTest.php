@@ -85,7 +85,7 @@ class PublicExperienceTest extends TestCase
 
             $search = $creators->search('projection test creator', 1);
             $active = $creators->active(1);
-            $reads = array_filter(DB::getQueryLog(), fn (array $query): bool => str_contains(strtolower($query['query']), 'from "creator_profiles"'));
+            $reads = array_values(array_filter(DB::getQueryLog(), fn (array $query): bool => str_contains(strtolower($query['query']), 'from "creator_profiles"')));
         } finally {
             DB::disableQueryLog();
             DB::flushQueryLog();
@@ -95,6 +95,9 @@ class PublicExperienceTest extends TestCase
         foreach ($reads as $read) {
             $this->assertStringNotContainsString('select *', strtolower($read['query']));
         }
+
+        $this->assertStringContainsString('select "id" from "parties"', strtolower($reads[0]['query']));
+        $this->assertNotContains($party->id, $reads[0]['bindings']);
 
         $this->assertSame($profile->id, $search[0]->id);
         $this->assertSame($profile->id, $active[0]->id);
@@ -164,6 +167,9 @@ class PublicExperienceTest extends TestCase
         foreach ($reads as $read) {
             $this->assertStringNotContainsString('select *', strtolower($read['query']));
         }
+
+        $this->assertStringContainsString('select "id" from "parties"', strtolower($reads[0]['query']));
+        $this->assertNotContains($party->id, $reads[0]['bindings']);
 
         $this->assertSame($campaign->id, $search[0]['id']);
         $this->assertSame($campaign->id, $recent[0]['id']);

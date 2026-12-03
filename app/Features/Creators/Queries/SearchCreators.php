@@ -23,7 +23,7 @@ final readonly class SearchCreators implements ListsCreators
         }
 
         $like = '%'.$query.'%';
-        $partyIds = $this->parties->searchIds($like);
+        $partyIds = $this->parties->searchIdQuery($like);
 
         $profiles = CreatorProfile::query()
             ->publiclyListed()
@@ -117,7 +117,7 @@ final readonly class SearchCreators implements ListsCreators
     public function searchOptions(string $search): array
     {
         $like = '%'.trim($search).'%';
-        $partyIds = $this->parties->searchIds($like);
+        $partyIds = $this->parties->searchIdQuery($like);
 
         $profiles = CreatorProfile::query()
             ->publiclyListed()

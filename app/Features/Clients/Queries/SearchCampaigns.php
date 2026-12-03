@@ -26,7 +26,7 @@ final readonly class SearchCampaigns implements ListsCampaigns
         }
 
         $like = '%'.$query.'%';
-        $clientIds = $this->parties->searchIds($like);
+        $clientIds = $this->parties->searchIdQuery($like);
 
         return Campaign::query()
             ->published()
@@ -35,7 +35,7 @@ final readonly class SearchCampaigns implements ListsCampaigns
                     ->orWhereLike('summary', $like)
                     ->orWhereLike('medium', $like)
                     ->orWhereLike('channel_label', $like)
-                    ->when($clientIds !== [], fn ($clientQuery) => $clientQuery->orWhereIn('client_party_id', $clientIds));
+                    ->orWhereIn('client_party_id', $clientIds);
             })
             ->orderByDesc('starts_on')
             ->orderBy('id')

@@ -52,7 +52,7 @@ class CreatorExplorer extends Component
                     ->orWhereLike('handle', $like)
                     ->orWhereLike('primary_niche', $like)
                     ->orWhereLike('social_platform', $like)
-                    ->orWhereIn('creator_party_id', app(ResolvesParties::class)->searchIds($like));
+                    ->orWhereIn('creator_party_id', app(ResolvesParties::class)->searchIdQuery($like));
             }));
 
         $creators = $query->with('media')->orderByDesc('is_featured')->orderBy('slug')->orderBy('id')->paginate(9);

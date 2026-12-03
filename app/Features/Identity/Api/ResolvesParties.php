@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\Identity\Api;
 
+use Illuminate\Database\Query\Builder;
+
 interface ResolvesParties
 {
     /**
@@ -30,10 +32,5 @@ interface ResolvesParties
 
     public function logoUrl(string $id): ?string;
 
-    /**
-     * Party ids whose display name matches a LIKE pattern.
-     *
-     * @return list<string>
-     */
-    public function searchIds(string $like): array;
+    public function searchIdQuery(string $like): Builder;
 }

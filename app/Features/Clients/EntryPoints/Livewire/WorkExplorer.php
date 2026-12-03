@@ -78,14 +78,14 @@ class WorkExplorer extends Component
             ->with('service:id,name')
             ->when(trim($this->search) !== '', function ($query) {
                 $search = '%'.trim($this->search).'%';
-                $clientIds = app(ResolvesParties::class)->searchIds($search);
+                $clientIds = app(ResolvesParties::class)->searchIdQuery($search);
 
                 $query->where(function ($sub) use ($search, $clientIds) {
                     $sub->whereLike('name', $search)
                         ->orWhereLike('summary', $search)
                         ->orWhereLike('medium', $search)
                         ->orWhereLike('channel_label', $search)
-                        ->when($clientIds !== [], fn ($clientQuery) => $clientQuery->orWhereIn('client_party_id', $clientIds));
+                        ->orWhereIn('client_party_id', $clientIds);
                 });
             })
             ->when($this->sector !== 'all', function ($query) use ($clientParties) {

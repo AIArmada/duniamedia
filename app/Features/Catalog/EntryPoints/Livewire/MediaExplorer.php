@@ -72,14 +72,6 @@ class MediaExplorer extends Component
         $this->resetPage();
     }
 
-    /**
-     * @return list<string>
-     */
-    private function ownerIdsMatching(string $like): array
-    {
-        return app(ResolvesParties::class)->searchIds($like);
-    }
-
     private function ownerIdForSlug(): ?string
     {
         return app(ResolvesParties::class)->idForSlug($this->owner);
@@ -110,7 +102,7 @@ class MediaExplorer extends Component
             ->with('media')
             ->when($this->search !== '', function ($query) {
                 $search = '%'.$this->search.'%';
-                $ownerIds = $this->ownerIdsMatching($search);
+                $ownerIds = app(ResolvesParties::class)->searchIdQuery($search);
                 $matchingProfiles = MediaProfile::query()
                     ->select('product_id')
                     ->where(fn ($profile) => $profile

@@ -68,7 +68,7 @@ class CampaignResource extends Resource
             TextColumn::make('name')->sortable()->searchable(),
             TextColumn::make('client_party_id')->label('Client')
                 ->state(PageRecordLabels::using('client_party_id', fn (string ...$ids): array => app(ResolvesParties::class)->displayNamesByIds(...$ids), '—'))
-                ->searchable(query: fn (Builder $query, string $search): Builder => $query->whereIn('client_party_id', app(ResolvesParties::class)->searchIds('%'.$search.'%'))),
+                ->searchable(query: fn (Builder $query, string $search): Builder => $query->whereIn('client_party_id', app(ResolvesParties::class)->searchIdQuery('%'.$search.'%'))),
             TextColumn::make('service.name')->label('Service')->sortable()->searchable(),
             TextColumn::make('medium')->sortable()->searchable(),
             TextColumn::make('channel_label')->sortable()->searchable(),
