@@ -410,6 +410,55 @@ class PricingAndCapacityTest extends TestCase
         $this->assertDatabaseHas('inventory_windows', ['id' => $window->id, 'capacity' => 1]);
     }
 
+    public function test_capacity_provisioning_rejects_unavailable_pools_and_fractional_units(): void
+    {
+        $pool = InventoryPool::query()->create([
+            'placement_id' => (string) \Illuminate\Support\Str::uuid7(),
+            'unit_code' => 'spot',
+            'capacity_model' => 'quantity',
+            'supply_status' => 'unavailable',
+        ]);
+        $window = InventoryWindow::query()->create([
+            'pool_id' => $pool->id,
+            'starts_at' => now(),
+            'ends_at' => now()->addMonth(),
+            'capacity' => 3,
+        ]);
+
+        $capacity = app(ReservesCapacity::class);
+        $service = app(ScopedCapacityReservationServiceInterface::class);
+
+        try {
+            $capacity->poolForWindow($window->id);
+            $this->fail('An unavailable pool must not accept new reservations.');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('Inventory pool is not available for new reservations.', $exception->getMessage());
+        }
+
+        $this->assertNull($service->available('placement:'.$pool->placement_id, 'window:'.$window->id));
+        app(WriteInventoryPools::class)->update($pool, ['supply_status' => 'available']);
+
+        $writer = app(WriteInventoryWindows::class);
+        foreach ([-1, 1.5] as $units) {
+            try {
+                $writer->update($window, ['capacity' => $units]);
+                $this->fail('Capacity must not be silently truncated.');
+            } catch (\RuntimeException $exception) {
+                $this->assertSame('Inventory capacity must be a nonnegative whole number.', $exception->getMessage());
+            }
+
+            $this->assertDatabaseHas('inventory_windows', ['id' => $window->id, 'capacity' => 3]);
+        }
+
+        $keys = $capacity->poolForWindow($window->id);
+        $this->assertSame(3, $service->available($keys['resource_key'], $keys['scope_key']));
+
+        app(WriteInventoryPools::class)->update($pool, ['supply_status' => 'unavailable']);
+        $this->assertSame(3, $service->available($keys['resource_key'], $keys['scope_key']));
+        $this->expectExceptionMessage('Inventory pool is not available for new reservations.');
+        $capacity->poolForWindow($window->id);
+    }
+
     public function test_capacity_lookup_rejects_malformed_window_ids_without_queries(): void
     {
         DB::flushQueryLog();

@@ -16,6 +16,7 @@ class InventoryWindow extends BaseModel
             'starts_at' => 'datetime',
             'ends_at' => 'datetime',
             'closed_at' => 'datetime',
+            'capacity' => 'decimal:3',
         ];
     }
 }

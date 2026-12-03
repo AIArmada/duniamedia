@@ -27,7 +27,11 @@ final readonly class WriteInventoryWindows
         return DB::transaction(function () use ($attributes): InventoryWindow {
             InventoryPool::query()->whereKey($attributes['pool_id'])->lockForUpdate()->firstOrFail();
 
-            return InventoryWindow::query()->create($attributes);
+            $window = new InventoryWindow($attributes);
+            $this->capacity->capacityUnits($window);
+            $window->save();
+
+            return $window;
         });
     }
 
@@ -74,17 +78,21 @@ final readonly class WriteInventoryWindows
     /** @param array<string, mixed> $attributes */
     private function updateLockedWindow(InventoryWindow $window, array $attributes): InventoryWindow
     {
-        $resourceKey = $this->capacity->resourceKey($window);
-        $scopeKey = $this->capacity->scopeKey($window);
+        $original = clone $window;
         $window->fill($attributes);
 
-        if ($window->isDirty(['pool_id', 'capacity', 'starts_at', 'ends_at'])
-            && $this->reservations->available($resourceKey, $scopeKey) !== null) {
-            if ($window->isDirty(['pool_id', 'starts_at', 'ends_at'])) {
-                throw new RuntimeException('A provisioned inventory window cannot be moved or rescheduled.');
-            }
+        if ($window->isDirty(['pool_id', 'capacity', 'starts_at', 'ends_at'])) {
+            $units = $this->capacity->capacityUnits($window);
+            $resourceKey = $this->capacity->resourceKey($original);
+            $scopeKey = $this->capacity->scopeKey($original);
 
-            $this->reservations->setCapacity($resourceKey, $scopeKey, (int) $window->capacity);
+            if ($this->reservations->available($resourceKey, $scopeKey) !== null) {
+                if ($window->isDirty(['pool_id', 'starts_at', 'ends_at'])) {
+                    throw new RuntimeException('A provisioned inventory window cannot be moved or rescheduled.');
+                }
+
+                $this->reservations->setCapacity($resourceKey, $scopeKey, $units);
+            }
         }
 
         if ($window->isDirty('pool_id')) {
