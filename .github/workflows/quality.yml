@@ -19,7 +19,7 @@ jobs:
     timeout-minutes: 30
     services:
       postgres:
-        image: postgres:18
+        image: postgres:19
         env:
           POSTGRES_DB: duniamedia_test
           POSTGRES_USER: duniamedia_test
@@ -38,8 +38,13 @@ jobs:
       SESSION_DRIVER: array
       QUEUE_CONNECTION: sync
       MAIL_MAILER: array
-      DB_CONNECTION: sqlite
-      DB_DATABASE: ':memory:'
+      DB_CONNECTION: pgsql
+      DB_DATABASE: duniamedia_test
+      DB_HOST: 127.0.0.1
+      DB_PORT: '5432'
+      DB_USERNAME: duniamedia_test
+      DB_PASSWORD: test-only-password
+      DB_URL: ''
 
     steps:
       - name: Checkout code
@@ -49,7 +54,10 @@ jobs:
 
       - name: Checkout Commerce packages
         run: |
-          git clone --depth 1 --single-branch --branch main https://github.com/AIArmada/commerce.git ../commerce
+          git init ../commerce
+          git -C ../commerce remote add origin https://github.com/AIArmada/commerce.git
+          git -C ../commerce fetch --depth 1 origin c78acb5d905c4758751c1a0eba3c5fd9a68af74e
+          git -C ../commerce checkout --detach FETCH_HEAD
           commerce_sha=$(git -C ../commerce rev-parse HEAD)
           echo "Commerce revision: $commerce_sha"
           printf 'Commerce revision: `%s`\n' "$commerce_sha" >> "$GITHUB_STEP_SUMMARY"
@@ -60,7 +68,7 @@ jobs:
           php-version: '8.5'
           tools: composer:2.11.3
           coverage: none
-          extensions: bcmath, exif, gd, intl, mbstring, pcntl, pdo_pgsql, pdo_sqlite, sqlite3, zip
+          extensions: bcmath, exif, gd, intl, mbstring, pcntl, pdo_pgsql, zip
 
       - name: Set up Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -109,20 +117,6 @@ jobs:
 
       - name: Tests
         run: php artisan test --compact
-
-      - name: PostgreSQL critical-path integration tests
-        env:
-          EXPECTED_DB_CONNECTION: pgsql
-          DB_CONNECTION: pgsql
-          DB_DATABASE: duniamedia_test
-          DB_HOST: 127.0.0.1
-          DB_PORT: '5432'
-          DB_USERNAME: duniamedia_test
-          DB_PASSWORD: test-only-password
-          DB_URL: ''
-          APP_CONFIG_CACHE: /tmp/duniamedia-pgsql-test-config.php
-          APP_ROUTES_CACHE: /tmp/duniamedia-pgsql-test-routes.php
-        run: vendor/bin/pest --compact --configuration=phpunit.postgresql.xml
 
       - name: Frontend dependency security audit
         if: ${{ !cancelled() && steps.frontend-dependencies.outcome == 'success' }}
