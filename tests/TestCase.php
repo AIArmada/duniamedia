@@ -20,10 +20,9 @@ abstract class TestCase extends BaseTestCase
             'queue.default' => 'sync',
         ]);
 
-        $expected = env('EXPECTED_DB_CONNECTION', 'sqlite');
         $connection = $app['db']->connection();
 
-        if ($connection->getDriverName() !== $expected || $connection->getDatabaseName() !== ($expected === 'pgsql' ? 'duniamedia_test' : ':memory:')) {
+        if ($connection->getDriverName() !== 'pgsql' || $connection->getDatabaseName() !== 'duniamedia_test') {
             throw new RuntimeException('The test database connection is not the expected isolated database.');
         }
 
