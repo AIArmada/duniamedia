@@ -7,25 +7,27 @@ A custom application starter for **DuniaMedia.com**, the proposed customer-facin
 > **STATUS: Functional source-code delivery / development starter. NOT tested end-to-end or production-ready.** Run the installation steps below on a connected computer/server.
 
 ## Requirements
-- PHP 8.5+ (the AiArmada `dev-main` packages require it)
+- PHP 8.6+ (the AiArmada `dev-main` packages require it)
 - Composer 2.x, PHP extensions required by Laravel + Filament
 - The AiArmada packages resolve from `../commerce/packages` through a Composer path repository
-- SQLite/PostgreSQL for the address, contact and person packages (MySQL is not supported by their partial unique indexes)
-- Node is **not required** for the supplied custom CSS and browser JS. Filament installs its own assets via Composer/Artisan.
+- PostgreSQL 19 only
+- Node 26 and npm for the frontend build.
 
 ## Setup
 ```bash
-unzip DuniaMedia_Laravel13_Full_Source.zip
-cd DuniaMedia_Laravel13
+git clone https://github.com/AIArmada/duniamedia.git
+cd duniamedia
+# Clone Commerce alongside this repository and check out the revision pinned in .github/workflows/quality.yml.
 composer install
 cp .env.example .env
 php artisan key:generate
 mkdir -p database storage/framework/cache/data storage/framework/views storage/framework/sessions
-# SQLite: create database/database.sqlite, or configure PostgreSQL/MySQL in .env
-touch database/database.sqlite
+# Configure a PostgreSQL 19 database in .env before migrating.
 php artisan migrate --seed
 php artisan storage:link
 php artisan filament:assets
+npm ci --ignore-scripts
+npm run build
 php artisan make:filament-user
 ```
 
@@ -41,7 +43,7 @@ Change `admin@example.com` to your own real account. Run `php artisan serve` and
 - **Public frontend:** responsive homepage, services, connected solutions, project concepts, about, privacy, terms.
 - **Media Explorer (Livewire):** search, types, location, budget, sort, pagination, details. Listings published by admin only.
 - **Media Advisor (Livewire):** guided form and deterministic illustrative strategy directions. Saves qualified brief as lead. **No AI model call yet**.
-- **Quote Builder (Livewire):** media shortlist, campaign add-ons, contact form, generated internal reference, quote + items saved in transaction. Approved `sent` proposals can be shared with a temporary signed URL; rate display remains private unless admin explicitly sets visibility to `public` and every line has a price. Approved `sent` proposals can be shared with a temporary signed URL; rate display remains private unless admin explicitly sets visibility to `public` and every line has a price. Quote status starts `requested`, visibility `private`; no payment or media reservation.
+- **Quote Builder (Livewire):** media shortlist, campaign add-ons, contact form, generated internal reference, quote + items saved in transaction. Approved `sent` proposals can be shared with a temporary signed URL; rate display remains private unless admin explicitly sets visibility to `public` and every line has a price. Quote status starts `requested`, visibility `private`; no payment or media reservation.
 - **Campaign Plans (Livewire):** cart-backed saved media plans with multiple plans per user or session, quantities, package-saving conditions, brief metadata, live subtotal/discount/total and conversion into a quote request.
 - **Creator Network (Livewire):** creator directory and application form; verification controlled by staff.
 - **Asset Owner Leads (Livewire):** collect potential new media spaces for manual review.
@@ -85,8 +87,8 @@ If the media ever needs to live in Git, make the repository **private** and use 
 ## Commercial controls & implementation boundaries
 - Supplier slot availability must be verified before publishing `available` status; demo data uses `on_request`.
 - Rates are kept `on_request` by default; price approval, commissions, agency fees, discounts and tax need business policies.
-- Proposals are internal request records, not official legally binding signed quotations. Final quotation PDF, approval workflow and payment integration are pending.
-- **AiArmada integration is optional** and documented in `docs/AIARMADA.md`; no package is pretended installed.
+- Proposals are internal request records, not official legally binding signed quotations. Quote acceptance creates a Commerce order and associated media booking. Payments are registered through Commerce's order payment action; provider-specific payment flows should be evaluated separately.
+- **AIArmada Commerce integration is required**; see `docs/AIARMADA.md`, `composer.json`, `composer.lock` and `docs/ARCHITECTURE.md`.
 - A production release needs actual legal policies, audit logging, roles/permissions, backups, rate limiting/captcha, anti-abuse, verified content and real media ownership agreements.
 
 ## Architecture
@@ -107,14 +109,6 @@ All logos, favicons, WebP images, CSS and JS live under `public/assets/`. They a
 
 1. Admin edits a quote at `/admin` and sets its status to `sent`; optionally sets `price_visibility` to `public` when all item prices are approved.
 2. On the server run `php artisan duniamedia:proposal-link DM-...` to get a 7-day signed URL (or until the configured earlier quote expiry).
-3. Share the link privately. The client can print/save as PDF. Expired or unsigned links are rejected.
-
-This is a first-pass sharing workflow, not a replacement for legal quotation controls or a document signing engine.
-
-## Sharing an approved proposal
-
-1. Admin edits a quote at `/admin` and sets its status to `sent`; optionally sets `price_visibility` to `public` when all item prices are approved.
-2. Run `php artisan duniamedia:proposal-link DM-...` to get a signed URL valid for up to 7 days (or until the configured quote expiry).
 3. Share the link privately. The client can print/save as PDF. Expired or unsigned links are rejected.
 
 This is a first-pass sharing workflow, not a replacement for legal quotation controls or a document signing engine.
