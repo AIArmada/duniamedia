@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\Inventory\Api;
 
+use AIArmada\Inventory\Data\ScopedCapacityLine;
+
 interface ReservesCapacity
 {
     /**
@@ -13,6 +15,7 @@ interface ReservesCapacity
      */
     public function poolForWindow(string $inventoryWindowId): array;
 
+    /** @param list<ScopedCapacityLine> $lines */
     public function reserve(string $reference, array $lines, int $ttlSeconds): void;
 
     public function commit(string $reference, string $orderId): void;
