@@ -72,6 +72,18 @@ class MediaCatalogueTest extends TestCase
         $this->assertSame(0, $product->price);
         $this->assertSame('30s spot', $product->mediaProfile->unit_code);
         $this->assertSame('100.00', $product->mediaProfile->price_from);
+
+        $priceList = PriceList::query()->where('slug', 'duniamedia-myr-2026')->sole();
+        $profileId = $product->mediaProfile->getKey();
+
+        $this->seed(MediaCatalogueSeeder::class);
+
+        $this->assertSame(53, Product::query()->count());
+        $this->assertSame(53, MediaProfile::query()->count());
+        $this->assertSame($product->getKey(), Product::query()->where('slug', $product->slug)->sole()->getKey());
+        $this->assertSame($profileId, $product->refresh()->mediaProfile->getKey());
+        $this->assertSame($priceList->getKey(), PriceList::query()->where('slug', 'duniamedia-myr-2026')->sole()->getKey());
+        $this->assertArrayNotHasKey('legacy_offering_slug', $product->metadata ?? []);
     }
 
     public function test_media_offer_deletion_removes_only_its_owned_catalogue_details(): void

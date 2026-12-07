@@ -2,11 +2,11 @@
 
 namespace Database\Seeders;
 
-use AIArmada\Pricing\Models\PriceList;
+use AIArmada\Pricing\Actions\EnsurePriceListBySlug;
+use AIArmada\Products\Actions\EnsureProductBySlug;
 use AIArmada\Products\Enums\ProductStatus;
 use AIArmada\Products\Enums\ProductType;
 use AIArmada\Products\Enums\ProductVisibility;
-use AIArmada\Products\Models\Product;
 use App\Features\Catalog\Actions\SaveMediaProfile;
 use App\Features\Catalog\Models\Placement;
 use App\Features\Creators\Models\CreatorProfile;
@@ -17,7 +17,7 @@ use Illuminate\Database\Seeder;
 
 class MediaCatalogueSeeder extends Seeder
 {
-    public function run(): void
+    public function run(EnsurePriceListBySlug $priceLists, EnsureProductBySlug $products): void
     {
         $path = resource_path('data/media-catalogue-2026.json');
 
@@ -27,8 +27,8 @@ class MediaCatalogueSeeder extends Seeder
 
         $data = json_decode(file_get_contents($path), true);
 
-        PriceList::updateOrCreate(
-            ['slug' => 'duniamedia-myr-2026'],
+        $priceLists->execute(
+            'duniamedia-myr-2026',
             [
                 'name' => 'Dunia Media 2026 — MYR',
                 'currency' => 'MYR',
@@ -67,8 +67,8 @@ class MediaCatalogueSeeder extends Seeder
                 continue;
             }
 
-            $product = Product::updateOrCreate(
-                ['slug' => $entry['slug']],
+            $product = $products->execute(
+                $entry['slug'],
                 [
                     'name' => $entry['name'],
                     'sku' => $entry['sku'],
@@ -86,7 +86,6 @@ class MediaCatalogueSeeder extends Seeder
                     'supports_variants' => false,
                     'tracks_inventory' => false,
                     'published_at' => now(),
-                    'metadata' => ['legacy_offering_slug' => $entry['slug']],
                 ],
             );
 
