@@ -111,9 +111,6 @@ jobs:
           npm run build
           test -f public/build/manifest.json
 
-      - name: Commerce source inventory (temporary audit)
-        run: php tools/commerce-source-inventory.php
-
       - name: Architecture boundaries
         run: composer arch:boundaries
 
