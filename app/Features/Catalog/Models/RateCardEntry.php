@@ -59,17 +59,15 @@ class RateCardEntry extends BaseModel
         return $query->whereHas('rateSection', fn (Builder $section) => $section
             ->whereColumn('rate_card_sections.product_id', 'rate_card_entries.product_id')
             ->where('key', '!=', RateCardSection::MEDIA_VALUE_KEY)
-            ->whereHas('product', fn (Builder $product) => $product->visible())
+            ->whereIn('rate_card_sections.product_id', Product::query()->visible()->select('id'))
             ->whereHas('channels', fn (Builder $channel) => $channel->where('is_public', true)));
     }
 
-    /** @return BelongsTo<RateCardSection, $this> */
     public function rateSection(): BelongsTo
     {
         return $this->belongsTo(RateCardSection::class, 'section_id');
     }
 
-    /** @return BelongsTo<Product, $this> */
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);

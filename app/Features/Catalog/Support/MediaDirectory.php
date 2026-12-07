@@ -304,7 +304,7 @@ class MediaDirectory
     {
         $products = collect();
 
-        foreach ($property->decks()->whereHas('product', fn ($query) => $query->visible())->with(['product.media', 'placement'])->get() as $profile) {
+        foreach ($property->decks()->whereIn('media_profiles.product_id', Product::query()->visible()->select('id'))->with(['product.media', 'placement'])->get() as $profile) {
             $product = $profile->getRelation('product');
 
             if ($product instanceof Product && $product->status->value === 'active') {
