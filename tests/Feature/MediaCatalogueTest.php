@@ -495,6 +495,22 @@ class MediaCatalogueTest extends TestCase
         $this->assertEqualsCanonicalizing([$first->id, $second->id], array_column($offers, 'id'));
     }
 
+    public function test_catalogue_respects_native_product_visibility(): void
+    {
+        $catalog = $this->createMediaOffer(['name' => 'Visibility catalog', 'visibility' => ProductVisibility::Catalog]);
+        $search = $this->createMediaOffer(['name' => 'Visibility search', 'visibility' => ProductVisibility::Search]);
+        $individual = $this->createMediaOffer(['name' => 'Visibility individual', 'visibility' => ProductVisibility::Individual]);
+        $hidden = $this->createMediaOffer(['name' => 'Visibility hidden', 'visibility' => ProductVisibility::Hidden]);
+        $offers = app(PresentsMedia::class);
+
+        $this->assertSame([$catalog->id], array_column($offers->activeOffers(), 'id'));
+        $this->assertSame([$search->id], array_column($offers->search('Visibility', 10), 'id'));
+        $this->assertNotNull($offers->view($individual->id));
+        $this->assertNull($offers->view($hidden->id));
+        $this->assertFalse($offers->contains($hidden->id));
+        $this->assertSame([], $offers->availableIds($hidden->id));
+    }
+
     public function test_catalogue_batches_seller_lookups_and_preserves_requested_order(): void
     {
         $firstSeller = Party::factory()->create(['display_name' => 'First seller']);
