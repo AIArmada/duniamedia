@@ -6,6 +6,7 @@ use AIArmada\Pricing\Models\PriceList;
 use AIArmada\Products\Enums\ProductStatus;
 use AIArmada\Products\Enums\ProductVisibility;
 use AIArmada\Products\Models\Product;
+use App\Features\Catalog\Actions\DeleteMediaOffer;
 use App\Features\Catalog\Actions\SaveMediaProfile;
 use App\Features\Catalog\Api\PresentsMedia;
 use App\Features\Catalog\Api\ResolvesMediaProfiles;
@@ -71,6 +72,46 @@ class MediaCatalogueTest extends TestCase
         $this->assertSame(0, $product->price);
         $this->assertSame('30s spot', $product->mediaProfile->unit_code);
         $this->assertSame('100.00', $product->mediaProfile->price_from);
+    }
+
+    public function test_media_offer_deletion_removes_only_its_owned_catalogue_details(): void
+    {
+        $product = $this->createMediaOffer();
+        $other = $this->createMediaOffer();
+        $property = MediaProperty::query()->create([
+            'name' => 'Shared channel',
+            'slug' => 'shared-channel',
+            'property_type' => 'channel',
+            'is_public' => true,
+        ]);
+
+        foreach ([$product, $other] as $offer) {
+            $profile = MediaProfile::query()->where('product_id', $offer->id)->firstOrFail();
+            $profile->channels()->attach($property->id);
+            $section = RateCardSection::query()->create([
+                'product_id' => $offer->id,
+                'key' => 'rates',
+                'title' => 'Rates',
+            ]);
+            $section->channels()->attach($property->id);
+            RateCardNote::query()->create(['product_id' => $offer->id, 'note' => 'Note']);
+            RateCardAsset::query()->create(['product_id' => $offer->id, 'path' => 'asset.webp', 'alt' => 'Asset']);
+            app(WriteRateCardBlocks::class)->replaceFor($offer, [['type' => 'text', 'payload' => []]]);
+        }
+
+        $this->assertTrue(app(DeleteMediaOffer::class)->handle($product));
+
+        $this->assertDatabaseMissing($product->getTable(), ['id' => $product->id]);
+        $this->assertDatabaseHas($other->getTable(), ['id' => $other->id]);
+        foreach (['media_profiles', 'rate_card_sections', 'rate_card_notes', 'rate_card_assets'] as $table) {
+            $this->assertDatabaseMissing($table, ['product_id' => $product->id]);
+            $this->assertDatabaseHas($table, ['product_id' => $other->id]);
+        }
+        $this->assertDatabaseMissing('rate_card_blocks', ['blockable_id' => $product->id]);
+        $this->assertDatabaseHas('rate_card_blocks', ['blockable_id' => $other->id]);
+        $this->assertDatabaseCount('media_profile_media_property', 1);
+        $this->assertDatabaseCount('rate_card_section_media_property', 1);
+        $this->assertDatabaseHas('media_properties', ['id' => $property->id]);
     }
 
     public function test_media_profile_writes_validate_inventory_placement_assignments(): void
