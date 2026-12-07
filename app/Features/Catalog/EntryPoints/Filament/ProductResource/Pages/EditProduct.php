@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Catalog\EntryPoints\Filament\ProductResource\Pages;
 
+use AIArmada\Products\Actions\DeleteCatalogRecord;
 use AIArmada\Products\Actions\UpdateProduct as UpdateProductAction;
 use AIArmada\Products\Models\Product;
 use App\Features\Catalog\Actions\SaveMediaProfile;
@@ -20,7 +21,7 @@ class EditProduct extends EditRecord
 
     protected function getHeaderActions(): array
     {
-        return [DeleteAction::make()];
+        return [DeleteAction::make()->using(fn (Product $record): bool => app(DeleteCatalogRecord::class)->execute($record))];
     }
 
     /**

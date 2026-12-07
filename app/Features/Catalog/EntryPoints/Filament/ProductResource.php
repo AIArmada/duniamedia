@@ -7,6 +7,7 @@ namespace App\Features\Catalog\EntryPoints\Filament;
 use AIArmada\Products\Enums\ProductStatus;
 use AIArmada\Products\Enums\ProductType;
 use AIArmada\Products\Enums\ProductVisibility;
+use AIArmada\Products\Actions\DeleteCatalogRecord;
 use AIArmada\Products\Models\Product;
 use App\Features\Catalog\EntryPoints\Filament\ProductResource\Pages;
 use App\Features\Catalog\Models\Placement;
@@ -180,7 +181,7 @@ class ProductResource extends Resource
             ])
             ->recordActions([
                 EditAction::make(),
-                DeleteAction::make(),
+                DeleteAction::make()->using(fn (Product $record): bool => app(DeleteCatalogRecord::class)->execute($record)),
             ])
             ->defaultSort('name');
     }
