@@ -7,25 +7,27 @@ A custom application starter for **DuniaMedia.com**, the proposed customer-facin
 > **STATUS: Functional source-code delivery / development starter. NOT tested end-to-end or production-ready.** Run the installation steps below on a connected computer/server.
 
 ## Requirements
-- PHP 8.5+ (the AiArmada `dev-main` packages require it)
+- PHP 8.6+ (the AiArmada `dev-main` packages require it)
 - Composer 2.x, PHP extensions required by Laravel + Filament
 - The AiArmada packages resolve from `../commerce/packages` through a Composer path repository
-- SQLite/PostgreSQL for the address, contact and person packages (MySQL is not supported by their partial unique indexes)
-- Node is **not required** for the supplied custom CSS and browser JS. Filament installs its own assets via Composer/Artisan.
+- PostgreSQL 19 only
+- Node 26 and npm for the frontend build.
 
 ## Setup
 ```bash
-unzip DuniaMedia_Laravel13_Full_Source.zip
-cd DuniaMedia_Laravel13
+git clone https://github.com/AIArmada/duniamedia.git
+cd duniamedia
+# Clone Commerce alongside this repository and check out the revision pinned in .github/workflows/quality.yml.
 composer install
 cp .env.example .env
 php artisan key:generate
 mkdir -p database storage/framework/cache/data storage/framework/views storage/framework/sessions
-# SQLite: create database/database.sqlite, or configure PostgreSQL/MySQL in .env
-touch database/database.sqlite
+# Configure a PostgreSQL 19 database in .env before migrating.
 php artisan migrate --seed
 php artisan storage:link
 php artisan filament:assets
+npm ci --ignore-scripts
+npm run build
 php artisan make:filament-user
 ```
 
@@ -86,7 +88,7 @@ If the media ever needs to live in Git, make the repository **private** and use 
 - Supplier slot availability must be verified before publishing `available` status; demo data uses `on_request`.
 - Rates are kept `on_request` by default; price approval, commissions, agency fees, discounts and tax need business policies.
 - Proposals are internal request records, not official legally binding signed quotations. Final quotation PDF, approval workflow and payment integration are pending.
-- **AiArmada integration is optional** and documented in `docs/AIARMADA.md`; no package is pretended installed.
+- **AIArmada Commerce integration is required**; see `composer.json`, `composer.lock` and `docs/ARCHITECTURE.md`.
 - A production release needs actual legal policies, audit logging, roles/permissions, backups, rate limiting/captcha, anti-abuse, verified content and real media ownership agreements.
 
 ## Architecture
