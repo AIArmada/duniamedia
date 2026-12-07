@@ -63,11 +63,13 @@ class RateCardEntry extends BaseModel
             ->whereHas('channels', fn (Builder $channel) => $channel->where('is_public', true)));
     }
 
+    /** @return BelongsTo<RateCardSection, $this> */
     public function rateSection(): BelongsTo
     {
         return $this->belongsTo(RateCardSection::class, 'section_id');
     }
 
+    /** @return BelongsTo<Product, $this> */
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);

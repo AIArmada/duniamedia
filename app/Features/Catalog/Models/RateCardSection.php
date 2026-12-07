@@ -39,6 +39,7 @@ class RateCardSection extends BaseModel
         return ['sort_order' => 'integer'];
     }
 
+    /** @return BelongsTo<Product, $this> */
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
