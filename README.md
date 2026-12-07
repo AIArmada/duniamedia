@@ -43,7 +43,7 @@ Change `admin@example.com` to your own real account. Run `php artisan serve` and
 - **Public frontend:** responsive homepage, services, connected solutions, project concepts, about, privacy, terms.
 - **Media Explorer (Livewire):** search, types, location, budget, sort, pagination, details. Listings published by admin only.
 - **Media Advisor (Livewire):** guided form and deterministic illustrative strategy directions. Saves qualified brief as lead. **No AI model call yet**.
-- **Quote Builder (Livewire):** media shortlist, campaign add-ons, contact form, generated internal reference, quote + items saved in transaction. Approved `sent` proposals can be shared with a temporary signed URL; rate display remains private unless admin explicitly sets visibility to `public` and every line has a price. Approved `sent` proposals can be shared with a temporary signed URL; rate display remains private unless admin explicitly sets visibility to `public` and every line has a price. Quote status starts `requested`, visibility `private`; no payment or media reservation.
+- **Quote Builder (Livewire):** media shortlist, campaign add-ons, contact form, generated internal reference, quote + items saved in transaction. Approved `sent` proposals can be shared with a temporary signed URL; rate display remains private unless admin explicitly sets visibility to `public` and every line has a price. Quote status starts `requested`, visibility `private`; no payment or media reservation.
 - **Campaign Plans (Livewire):** cart-backed saved media plans with multiple plans per user or session, quantities, package-saving conditions, brief metadata, live subtotal/discount/total and conversion into a quote request.
 - **Creator Network (Livewire):** creator directory and application form; verification controlled by staff.
 - **Asset Owner Leads (Livewire):** collect potential new media spaces for manual review.
@@ -87,8 +87,8 @@ If the media ever needs to live in Git, make the repository **private** and use 
 ## Commercial controls & implementation boundaries
 - Supplier slot availability must be verified before publishing `available` status; demo data uses `on_request`.
 - Rates are kept `on_request` by default; price approval, commissions, agency fees, discounts and tax need business policies.
-- Proposals are internal request records, not official legally binding signed quotations. Final quotation PDF, approval workflow and payment integration are pending.
-- **AIArmada Commerce integration is required**; see `composer.json`, `composer.lock` and `docs/ARCHITECTURE.md`.
+- Proposals are internal request records, not official legally binding signed quotations. Quote acceptance creates a Commerce order and associated media booking. Payments are registered through Commerce's order payment action; provider-specific payment flows should be evaluated separately.
+- **AIArmada Commerce integration is required**; see `docs/AIARMADA.md`, `composer.json`, `composer.lock` and `docs/ARCHITECTURE.md`.
 - A production release needs actual legal policies, audit logging, roles/permissions, backups, rate limiting/captcha, anti-abuse, verified content and real media ownership agreements.
 
 ## Architecture
@@ -109,14 +109,6 @@ All logos, favicons, WebP images, CSS and JS live under `public/assets/`. They a
 
 1. Admin edits a quote at `/admin` and sets its status to `sent`; optionally sets `price_visibility` to `public` when all item prices are approved.
 2. On the server run `php artisan duniamedia:proposal-link DM-...` to get a 7-day signed URL (or until the configured earlier quote expiry).
-3. Share the link privately. The client can print/save as PDF. Expired or unsigned links are rejected.
-
-This is a first-pass sharing workflow, not a replacement for legal quotation controls or a document signing engine.
-
-## Sharing an approved proposal
-
-1. Admin edits a quote at `/admin` and sets its status to `sent`; optionally sets `price_visibility` to `public` when all item prices are approved.
-2. Run `php artisan duniamedia:proposal-link DM-...` to get a signed URL valid for up to 7 days (or until the configured quote expiry).
 3. Share the link privately. The client can print/save as PDF. Expired or unsigned links are rejected.
 
 This is a first-pass sharing workflow, not a replacement for legal quotation controls or a document signing engine.
