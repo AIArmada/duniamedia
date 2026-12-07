@@ -10,6 +10,7 @@ use App\Features\Catalog\EntryPoints\Filament\ProductResource\Pages\EditProduct 
 use App\Features\Catalog\Models\MediaProperty;
 use App\Features\Clients\Models\Campaign;
 use App\Features\Clients\Models\ClientReference;
+use App\Features\Identity\Actions\CreatePartyWithContact;
 use App\Features\Identity\Models\Party;
 use App\Features\Identity\Models\PartyRole;
 use App\Features\Identity\Models\User;
@@ -21,6 +22,7 @@ use Database\Seeders\RolePermissionSeeder;
 use Database\Seeders\TaxSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use InvalidArgumentException;
 use Livewire\Livewire;
 use Tests\Concerns\CreatesMediaOffers;
 use Tests\TestCase;
@@ -29,6 +31,18 @@ class ConversionRegressionsTest extends TestCase
 {
     use CreatesMediaOffers;
     use RefreshDatabase;
+
+    public function test_party_intake_uses_native_person_validation_and_persistence(): void
+    {
+        $intake = app(CreatePartyWithContact::class);
+        $party = $intake->handle(['name' => 'Native Contact']);
+
+        $this->assertSame('Native Contact', $party->person?->name);
+        $this->assertSame('individual', $party->party_type);
+
+        $this->expectException(InvalidArgumentException::class);
+        $intake->handle(['name' => '   ']);
+    }
 
     public function test_work_explorer_filters_by_client_slug_and_sector(): void
     {
