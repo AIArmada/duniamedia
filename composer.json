@@ -4,7 +4,7 @@
     "description": "Dunia Media — RA Media connected media commerce and creator network",
     "license": "proprietary",
     "require": {
-        "php": "^8.5",
+        "php": "^8.6",
         "aiarmada/addressing": "dev-main",
         "aiarmada/authz": "dev-main",
         "aiarmada/cart": "dev-main",
