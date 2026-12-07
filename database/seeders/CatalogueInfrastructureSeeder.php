@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
+use AIArmada\Addressing\Contracts\AddressWriter;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use App\Features\Catalog\Models\MediaProperty;
@@ -153,18 +154,20 @@ class CatalogueInfrastructureSeeder extends Seeder
                 ],
             );
 
-            $address = Address::updateOrCreate(
-                ['label' => $item['location'] ?? 'Nationwide'],
+            $addressId = app(AddressWriter::class)->execute(
                 [
+                    'label' => $item['location'] ?? 'Nationwide',
                     'country_id' => AddressCountry::where('iso2', 'MY')->value('id'),
                     'city' => $item['location'] ?? null,
                     'state' => $this->stateFor($item['location'] ?? ''),
                     'country' => 'Malaysia',
                     'country_code' => 'MY',
                 ],
+                null,
+                Address::query()->where('label', $item['location'] ?? 'Nationwide')->value('id'),
             );
 
-            $location->attachAddress($address, 'primary', true);
+            $location->attachAddress(Address::query()->findOrFail($addressId), 'primary', true);
 
             $structure = $hostStructures->upsert(
                 ['label' => $item['title'], 'location_id' => $location->id],
