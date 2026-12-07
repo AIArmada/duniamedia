@@ -6,7 +6,6 @@ return [
     /* Database */
     'database' => [
         'connection' => env('ORDERS_DB_CONNECTION'),
-        'json_column_type' => env('ORDERS_JSON_COLUMN_TYPE', 'jsonb'),
         'tables' => [
             'orders' => 'orders',
             'order_items' => 'order_items',

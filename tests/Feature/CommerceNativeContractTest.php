@@ -14,7 +14,9 @@ final class CommerceNativeContractTest extends TestCase
 {
     public function test_consumer_inherits_native_signals_defaults(): void
     {
-        self::assertNull(config('signals.database.json_column_type'));
+        foreach (['addressing', 'checkout', 'contacting', 'docs', 'inventory', 'orders', 'persons', 'products', 'promotions', 'signals', 'vouchers'] as $package) {
+            self::assertNull(config($package.'.database.json_column_type'));
+        }
         self::assertSame('signal_alert_deliveries', config('signals.database.tables.alert_deliveries'));
         self::assertSame('duniamedia-website', config('signals.integrations.browser.tracked_property.slug'));
         self::assertContains('subject_key', config('signals.features.privacy.property_allowlist'));
