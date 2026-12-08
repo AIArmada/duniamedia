@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
+use AIArmada\Persons\Features\Identity\Actions\CreatePersonAction;
+use AIArmada\Persons\Features\Identity\Actions\UpdatePersonAction;
 use AIArmada\Persons\Models\Person;
 use App\Features\Catalog\Persistence\WriteDistributionPlatforms;
 use App\Features\Catalog\Persistence\WriteMediaProperties;
@@ -55,10 +57,11 @@ class CreatorSeeder extends Seeder
                 ['party_type' => 'individual', 'display_name' => 'Demo Creator '.$number, 'status' => 'active'],
             );
 
-            $person = Person::updateOrCreate(
-                ['slug' => $slug.'-person'],
-                ['name' => 'Demo Creator '.$number, 'bio' => ['en' => $bio], 'status' => 'active'],
-            );
+            $attributes = ['slug' => $slug.'-person', 'name' => 'Demo Creator '.$number, 'bio' => ['en' => $bio], 'status' => 'active'];
+            $existing = Person::query()->where('slug', $attributes['slug'])->first();
+            $person = $existing instanceof Person
+                ? app(UpdatePersonAction::class)->execute($existing, $attributes)
+                : app(CreatePersonAction::class)->execute($attributes);
 
             $parties->updateParty($party, ['person_id' => $person->id]);
 

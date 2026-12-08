@@ -304,7 +304,7 @@ class MediaDirectory
     {
         $products = collect();
 
-        foreach ($property->decks()->whereHas('product', fn ($query) => $query->where('status', 'active'))->with(['product.media', 'placement'])->get() as $profile) {
+        foreach ($property->decks()->whereIn('media_profiles.product_id', Product::query()->visible()->select('id'))->with(['product.media', 'placement'])->get() as $profile) {
             $product = $profile->getRelation('product');
 
             if ($product instanceof Product && $product->status->value === 'active') {
@@ -364,7 +364,7 @@ class MediaDirectory
         }
 
         $offerings = Product::query()
-            ->where('status', 'active')
+            ->visible()
             ->whereIn('id', MediaProfile::query()->select('product_id'))
             ->with('media')
             ->where(function ($query) use ($slugs, $ownerId): void {

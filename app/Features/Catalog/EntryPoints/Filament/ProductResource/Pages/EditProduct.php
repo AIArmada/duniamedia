@@ -6,6 +6,7 @@ namespace App\Features\Catalog\EntryPoints\Filament\ProductResource\Pages;
 
 use AIArmada\Products\Actions\UpdateProduct as UpdateProductAction;
 use AIArmada\Products\Models\Product;
+use App\Features\Catalog\Actions\DeleteMediaOffer;
 use App\Features\Catalog\Actions\SaveMediaProfile;
 use App\Features\Catalog\EntryPoints\Filament\ProductResource;
 use Filament\Actions\DeleteAction;
@@ -20,7 +21,7 @@ class EditProduct extends EditRecord
 
     protected function getHeaderActions(): array
     {
-        return [DeleteAction::make()];
+        return [DeleteAction::make()->using(fn (Product $record): bool => app(DeleteMediaOffer::class)->handle($record))];
     }
 
     /**

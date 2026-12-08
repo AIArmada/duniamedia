@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Catalog\Support;
 
+use AIArmada\Products\Models\Product;
 use App\Features\Catalog\Models\MediaProfile;
 use App\Features\Catalog\Models\MediaProperty;
 use App\Features\Catalog\Models\RateCardEntry;
@@ -24,7 +25,7 @@ final class RateCardPresenter
 
         $sections = RateCardSection::query()
             ->where('product_id', $productId)
-            ->whereHas('product', fn ($query) => $query->where('status', 'active'))
+            ->whereIn('product_id', Product::query()->visible()->select('id'))
             ->where(fn ($query) => $query->whereDoesntHave('channels')->orWhereHas('channels', fn ($channel) => $channel->where('media_properties.is_public', true)))
             ->with(['channels' => fn ($query) => $query->where('media_properties.is_public', true), 'entries', 'product.mediaProfile'])
             ->orderBy('sort_order')
@@ -45,7 +46,7 @@ final class RateCardPresenter
 
         $sections = RateCardSection::query()
             ->whereHas('channels', fn ($query) => $query->where('media_properties.id', $property->id)->where('media_properties.is_public', true))
-            ->whereHas('product', fn ($query) => $query->where('status', 'active'))
+            ->whereIn('product_id', Product::query()->visible()->select('id'))
             ->with(['channels' => fn ($query) => $query->where('media_properties.is_public', true), 'entries', 'product.mediaProfile'])
             ->orderBy('sort_order')
             ->orderBy('id')
@@ -89,7 +90,7 @@ final class RateCardPresenter
         $sections = RateCardSection::query()
             ->whereIn('product_id', $productIds)
             ->whereHas('channels', fn ($query) => $query->where('media_properties.slug', 'like', '%-group')->where('media_properties.is_public', true))
-            ->whereHas('product', fn ($query) => $query->where('status', 'active'))
+            ->whereIn('product_id', Product::query()->visible()->select('id'))
             ->orderBy('sort_order')
             ->orderBy('id')
             ->get();

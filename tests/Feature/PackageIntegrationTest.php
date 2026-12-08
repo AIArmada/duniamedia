@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
+use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use App\Features\Identity\Actions\CreatePartyWithContact;
 use App\Features\Locations\Models\Location;
+use Database\Seeders\SignalSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
@@ -53,6 +55,20 @@ class PackageIntegrationTest extends TestCase
             'address_id' => $address->id,
         ]);
         $this->assertSame($address->id, $location->primaryAddress()?->id);
+    }
+
+    public function test_signal_seeder_preserves_property_identity_on_reseed(): void
+    {
+        config(['app.url' => 'https://first.example.com']);
+        $this->seed(SignalSeeder::class);
+        $property = TrackedProperty::query()->where('slug', 'duniamedia-website')->sole();
+
+        config(['app.url' => 'https://second.example.com']);
+        $this->seed(SignalSeeder::class);
+
+        $updated = TrackedProperty::query()->where('slug', 'duniamedia-website')->sole();
+        $this->assertSame($property->getKey(), $updated->getKey());
+        $this->assertSame('second.example.com', $updated->domain);
     }
 
     public function test_replaced_erd_tables_are_gone(): void

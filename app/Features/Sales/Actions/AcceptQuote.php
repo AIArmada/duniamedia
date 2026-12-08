@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Sales\Actions;
 
 use AIArmada\CommerceSupport\Support\MoneyNormalizer;
+use AIArmada\Inventory\Data\ScopedCapacityLine;
 use AIArmada\Orders\Features\Lifecycle\Actions\CreateOrder;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Tax\Contracts\TaxCalculatorInterface;
@@ -208,11 +209,7 @@ final readonly class AcceptQuote
                 throw new RuntimeException('Quoted placements must match their inventory windows.');
             }
 
-            $lines[] = [
-                'resource_key' => $pool['resource_key'],
-                'scope_key' => $pool['scope_key'],
-                'quantity' => $quantity,
-            ];
+            $lines[] = new ScopedCapacityLine($pool['resource_key'], $pool['scope_key'], $quantity);
         }
 
         if ($lines !== []) {

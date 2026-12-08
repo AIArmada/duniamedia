@@ -31,7 +31,8 @@ class CataloguePricing
 
     public function isCheckoutable(Product $product): bool
     {
-        return $product->status->value === 'active'
+        return $product->isActive()
+            && $product->visibility->isDirectlyAccessible()
             && $this->isPubliclyPriced($product);
     }
 }

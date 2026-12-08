@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Catalog\Queries;
 
+use AIArmada\Products\Enums\ProductVisibility;
 use AIArmada\Products\Models\Product;
 use App\Features\Catalog\Api\MediaOfferView;
 use App\Features\Catalog\Api\PresentsMedia;
@@ -19,10 +20,6 @@ use Illuminate\Support\Str;
 
 final readonly class PresentMedia implements PresentsMedia
 {
-    private const ACTIVE_MEDIA = [
-        'status' => 'active',
-    ];
-
     public function __construct(private ResolvesParties $parties) {}
 
     public function view(string $productId): ?MediaOfferView
@@ -78,6 +75,7 @@ final readonly class PresentMedia implements PresentsMedia
     public function featured(int $limit): array
     {
         $products = $this->baseQuery()
+            ->visible()
             ->where('is_featured', true)
             ->latest('published_at')
             ->orderBy('id')
@@ -98,6 +96,7 @@ final readonly class PresentMedia implements PresentsMedia
         }
 
         $products = $this->baseQuery()
+            ->visible()
             ->whereKeyNot($productId)
             ->when($mediums !== null && $mediums !== [], fn (Builder $query) => $query->whereIn('id', MediaProfile::query()->select('product_id')->whereIn('medium', $mediums)))
             ->latest('published_at')
@@ -116,6 +115,7 @@ final readonly class PresentMedia implements PresentsMedia
         $like = '%'.$query.'%';
 
         $products = $this->baseQuery()
+            ->searchable()
             ->where(function (Builder $sub) use ($like): void {
                 $sub->whereLike('name', $like)
                     ->orWhereLike('short_description', $like)
@@ -138,7 +138,8 @@ final readonly class PresentMedia implements PresentsMedia
     private function baseQuery(): Builder
     {
         return Product::query()
-            ->where(self::ACTIVE_MEDIA)
+            ->active()
+            ->where('visibility', '!=', ProductVisibility::Hidden)
             ->where('slug', 'not like', 'demo-creator-%')
             ->whereIn('id', MediaProfile::query()->select('product_id'))
             ->with('media');
@@ -163,6 +164,7 @@ final readonly class PresentMedia implements PresentsMedia
     public function activeOffers(): array
     {
         $products = $this->baseQuery()
+            ->visible()
             ->orderByDesc('is_featured')
             ->orderBy('name')
             ->orderBy('id')
@@ -210,7 +212,7 @@ final readonly class PresentMedia implements PresentsMedia
      */
     public function optionList(): array
     {
-        return $this->baseQuery()->orderBy('name')->orderBy('id')->pluck('name', 'id')->all();
+        return $this->baseQuery()->visible()->orderBy('name')->orderBy('id')->pluck('name', 'id')->all();
     }
 
     public function rateSections(string $productId): array

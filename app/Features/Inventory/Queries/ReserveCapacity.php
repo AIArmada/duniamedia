@@ -45,22 +45,11 @@ final readonly class ReserveCapacity implements ReservesCapacity
     }
 
     /**
-     * @param  list<array{resource_key: string, scope_key: string, quantity: int}>  $lines
+     * @param  list<ScopedCapacityLine>  $lines
      */
     public function reserve(string $reference, array $lines, int $ttlSeconds): void
     {
-        $this->reservations->reserve(
-            $reference,
-            array_map(
-                static fn (array $line): ScopedCapacityLine => new ScopedCapacityLine(
-                    $line['resource_key'],
-                    $line['scope_key'],
-                    $line['quantity'],
-                ),
-                $lines,
-            ),
-            $ttlSeconds,
-        );
+        $this->reservations->reserve($reference, $lines, $ttlSeconds);
     }
 
     public function commit(string $reference, string $orderId): void

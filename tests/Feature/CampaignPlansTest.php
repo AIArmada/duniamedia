@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use AIArmada\Cart\Events\CartDestroyed;
 use AIArmada\Cart\Features\LiveCart\Models\CartModel;
 use App\Features\Identity\Models\Party;
 use App\Features\Identity\Models\User;
@@ -13,6 +14,7 @@ use App\Features\Sales\Models\Enquiry;
 use App\Features\Sales\Support\CampaignPlans as PlanService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Livewire\Livewire;
 use Tests\Concerns\CreatesMediaOffers;
 use Tests\TestCase;
@@ -103,6 +105,21 @@ class CampaignPlansTest extends TestCase
         $this->assertDatabaseCount('carts', 2);
         $this->assertSame('Converted plan', $converted->fresh()->getMetadataValue('name'));
         $this->assertSame('Foreign plan', $foreign->fresh()->getMetadataValue('name'));
+    }
+
+    public function test_deleting_campaign_plan_dispatches_native_cart_destroyed_event(): void
+    {
+        $plans = app(PlanService::class);
+        $plan = $plans->create('Plan to delete');
+        $retained = $plans->create('Plan to keep');
+
+        Event::fake([CartDestroyed::class]);
+
+        $plans->delete($plan);
+
+        $this->assertDatabaseMissing('carts', ['id' => $plan->id]);
+        $this->assertDatabaseHas('carts', ['id' => $retained->id]);
+        Event::assertDispatched(CartDestroyed::class, fn (CartDestroyed $event): bool => $event->identifier === $plan->identifier && $event->instance === $plan->instance);
     }
 
     public function test_campaign_builder_rejects_quantities_outside_the_proposal_limit(): void

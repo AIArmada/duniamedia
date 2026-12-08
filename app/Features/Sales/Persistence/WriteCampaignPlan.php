@@ -156,7 +156,7 @@ final readonly class WriteCampaignPlan
     public function delete(CartModel $plan): void
     {
         $this->mutate($plan, function (CartModel $plan): void {
-            $plan->delete();
+            Cart::getCartInstance($plan->instance)->destroy();
         });
     }
 

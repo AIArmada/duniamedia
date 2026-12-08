@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Identity\Actions;
 
 use AIArmada\Contacting\Features\ContactMethods\Actions\CreateContactMethodAction;
-use AIArmada\Persons\Models\Person;
+use AIArmada\Persons\Features\Identity\Actions\CreatePersonAction;
 use App\Features\Identity\Models\Organization;
 use App\Features\Identity\Models\Party;
 use App\Features\Identity\Models\PartyRelationship;
@@ -16,6 +16,7 @@ final readonly class CreatePartyWithContact
 {
     public function __construct(
         private CreateContactMethodAction $contactMethods,
+        private CreatePersonAction $people,
     ) {}
 
     /**
@@ -28,7 +29,7 @@ final readonly class CreatePartyWithContact
             $company = trim((string) ($data['company'] ?? ''));
             $displayName = $company !== '' ? $company : $name;
 
-            $person = Person::create([
+            $person = $this->people->execute([
                 'name' => $name,
                 'status' => 'active',
             ]);

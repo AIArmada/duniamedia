@@ -8,6 +8,7 @@ use AIArmada\Products\Enums\ProductStatus;
 use AIArmada\Products\Enums\ProductType;
 use AIArmada\Products\Enums\ProductVisibility;
 use AIArmada\Products\Models\Product;
+use App\Features\Catalog\Actions\DeleteMediaOffer;
 use App\Features\Catalog\EntryPoints\Filament\ProductResource\Pages;
 use App\Features\Catalog\Models\Placement;
 use App\Features\Creators\Api\ListsCreators;
@@ -180,7 +181,7 @@ class ProductResource extends Resource
             ])
             ->recordActions([
                 EditAction::make(),
-                DeleteAction::make(),
+                DeleteAction::make()->using(fn (Product $record): bool => app(DeleteMediaOffer::class)->handle($record)),
             ])
             ->defaultSort('name');
     }
