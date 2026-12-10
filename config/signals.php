@@ -14,6 +14,7 @@ return [
             'auto_register_middleware' => true,
             'middleware_group' => 'web',
             'auto_inject' => true,
+            'consent' => ['enabled' => true],
             'interaction_tracking' => [
                 'enabled' => true,
                 'include_rules_without_selector' => false,
@@ -38,10 +39,10 @@ return [
                 'name' => 'Dunia Media Website',
             ],
             'identify' => [
-                'enabled' => true,
+                'enabled' => false,
             ],
             'geolocation' => [
-                'enabled' => true,
+                'enabled' => false,
             ],
         ],
         'cart' => [
@@ -91,7 +92,6 @@ return [
             'event_name' => 'order.paid',
             'event_category' => 'conversion',
             'refund_event_name' => 'order.refunded',
-            'refund_event_category' => 'conversion',
         ],
         'vouchers' => [
             'enabled' => true,
