@@ -19,3 +19,10 @@ services:
             projectRoot: %currentWorkingDirectory%
         tags:
             - phpstan.rules.rule
+    -
+        class: AppArchitecture\StaticAnalysis\OwnedWriteCacheMeta
+        arguments:
+            projectRoot: %currentWorkingDirectory%
+        tags:
+            - phpstan.resultCacheMetaExtension
+
