@@ -8,6 +8,7 @@ use App\Platform\FeatureCatalog;
 use PhpParser\Node;
 use PhpParser\NodeFinder;
 use PhpParser\ParserFactory;
+use PHPStan\Analyser\DependencyTracker;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Rules\IdentifierRuleError;
@@ -37,6 +38,7 @@ final class OwnedWriteRule implements Rule
         return Node\Expr::class;
     }
 
+    /** @param Scope&DependencyTracker $scope */
     public function processNode(Node $node, Scope $scope): array
     {
         if (! $node instanceof Node\Expr\MethodCall
@@ -126,7 +128,7 @@ final class OwnedWriteRule implements Rule
             }
             foreach ($modelClasses as $model) {
                 if ($this->isA(new ObjectType($model), ['Illuminate\Database\Eloquent\Model'])) {
-                    $resource ??= $this->modelResource($model);
+                    $resource ??= $this->modelResource($model, $scope);
                 }
             }
         }
@@ -239,8 +241,18 @@ final class OwnedWriteRule implements Rule
         return null;
     }
 
-    private function modelResource(string $model): ?string
+    /** @param Scope&DependencyTracker $scope */
+    private function modelResource(string $model, Scope $scope): ?string
     {
+        $scope->trackClassDependency($model);
+
+        if ($this->reflectionProvider->hasClass($model)) {
+            $file = $this->reflectionProvider->getClass($model)->getFileName();
+            if ($file !== null) {
+                $scope->trackFileDependency($file);
+            }
+        }
+
         if (array_key_exists($model, $this->modelResources)) {
             return $this->modelResources[$model];
         }

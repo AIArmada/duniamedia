@@ -69,7 +69,7 @@
     "scripts": {
         "arch:boundaries": "@php tools/architecture-check.php",
         "arch:boundaries:diff": "@php tools/architecture-check.php --diff-base=main",
-        "arch:writes": "@php vendor/bin/phpstan analyse -c tools/architecture-phpstan.neon --autoload-file=tools/Architecture/OwnedWriteRule.php --no-progress",
+        "arch:writes": "@php vendor/bin/phpstan analyse -c tools/architecture-phpstan.neon --autoload-file=tools/Architecture/autoload.php --no-progress",
         "analyse": "@php vendor/bin/phpstan analyse -c phpstan.neon --no-progress",
         "arch:check": [
             "@arch:boundaries",
