@@ -114,11 +114,45 @@ jobs:
       - name: Architecture boundaries
         run: composer arch:boundaries
 
+      - name: Restore ownership-phpstan result cache
+        id: ownership-phpstan-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: storage/framework/cache/architecture-phpstan
+          key: ${{ runner.os }}-${{ runner.arch }}-php86-ownership-phpstan-v1-${{ hashFiles('composer.lock', '.github/workflows/quality.yml') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-php86-ownership-phpstan-v1-${{ hashFiles('composer.lock', '.github/workflows/quality.yml') }}-
+
       - name: Ownership and static analysis (app, routes, seeders)
-        run: composer arch:writes
+        id: run-ownership-phpstan
+        run: composer arch:writes -- -vv
+
+      - name: Save ownership-phpstan result cache
+        if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && steps.ownership-phpstan-cache.outcome == 'success' && steps.run-ownership-phpstan.outcome != 'skipped' && hashFiles('storage/framework/cache/architecture-phpstan/resultCache.php') != '' }}
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: storage/framework/cache/architecture-phpstan
+          key: ${{ steps.ownership-phpstan-cache.outputs.cache-primary-key }}
+
+      - name: Restore native-phpstan result cache
+        id: native-phpstan-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: storage/framework/cache/phpstan
+          key: ${{ runner.os }}-${{ runner.arch }}-php86-native-phpstan-v1-${{ hashFiles('composer.lock', '.github/workflows/quality.yml') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-php86-native-phpstan-v1-${{ hashFiles('composer.lock', '.github/workflows/quality.yml') }}-
 
       - name: Static analysis (Larastan baseline)
-        run: composer analyse
+        id: run-native-phpstan
+        run: composer analyse -- -vv
+
+      - name: Save native-phpstan result cache
+        if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && steps.native-phpstan-cache.outcome == 'success' && steps.run-native-phpstan.outcome != 'skipped' && hashFiles('storage/framework/cache/phpstan/resultCache.php') != '' }}
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: storage/framework/cache/phpstan
+          key: ${{ steps.native-phpstan-cache.outputs.cache-primary-key }}
 
       - name: Tests
         run: php artisan test --compact
