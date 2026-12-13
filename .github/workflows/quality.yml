@@ -56,10 +56,10 @@ jobs:
         run: |
           git init ../commerce
           git -C ../commerce remote add origin https://github.com/AIArmada/commerce.git
-          git -C ../commerce fetch --depth 1 origin 1cfa8c7195afc47511a5f31b6020bd484c1c9475
+          git -C ../commerce fetch --depth 1 origin 296c59961a24eed352d01dbe0a0375961775edc9
           git -C ../commerce checkout --detach FETCH_HEAD
           commerce_sha=$(git -C ../commerce rev-parse HEAD)
-          test "$commerce_sha" = "1cfa8c7195afc47511a5f31b6020bd484c1c9475"
+          test "$commerce_sha" = "296c59961a24eed352d01dbe0a0375961775edc9"
           echo "Commerce revision: $commerce_sha"
           printf 'Commerce revision: `%s`\n' "$commerce_sha" >> "$GITHUB_STEP_SUMMARY"
 
