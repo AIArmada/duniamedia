@@ -4,16 +4,25 @@
 # The vhost serves this working tree directly (nginx root = public/), so there
 # is nothing to copy. What does need to happen is:
 #
-#   1. Laravel caches (config/route/view/compiled) are cleared.
-#   2. PHP-FPM is reloaded so OPcache drops stale bytecode.
+#   1. The sibling ../commerce checkout is verified clean and at the
+#      pinned revision in .github/commerce-revision (the same pin CI
+#      checks out), then Composer dependencies are installed from the
+#      committed lock. Path-package lock references are content hashes,
+#      so the install alone cannot prove the checkout is the pinned
+#      source - hence the explicit guard. This script never pulls or
+#      checks out Commerce itself.
+#   2. Laravel caches (config/route/view/compiled) are cleared.
+#   3. PHP-FPM is reloaded so OPcache drops stale bytecode.
 #
-# Step 2 is not optional: /etc/php/8.6/fpm/php.ini sets
+# Step 3 is not optional: /etc/php/8.6/fpm/php.ini sets
 # opcache.validate_timestamps = 0, so edited PHP and compiled Blade views are
 # served from cache until the pool is reloaded. Clearing caches alone rewrites
 # the compiled view at the same path, which the cached Opcodes still shadow.
 #
-# Static assets are served straight from disk; run `npm run build` first when
-# the change touches resources/.
+# Static assets are served straight from disk. Release sequence, mirroring
+# CI: when package-lock.json or resources/ changed, first run
+# `npm ci --ignore-scripts`, `npm audit --audit-level=high`, and
+# `npm run build`; then run this script.
 #
 # Usage: ./scripts/deploy.sh                 (or: composer deploy)
 #        PHP_FPM_SERVICE=php8.6-fpm ./scripts/deploy.sh
@@ -26,6 +35,28 @@ if [ ! -f artisan ]; then
     echo "No artisan file in $REPO_ROOT — not a Laravel root." >&2
     exit 1
 fi
+
+COMMERCE_DIR="$REPO_ROOT/../commerce"
+EXPECTED_COMMERCE_REVISION=$(cat "$REPO_ROOT/.github/commerce-revision")
+
+if [ ! -d "$COMMERCE_DIR/.git" ]; then
+    echo "No Commerce checkout at $COMMERCE_DIR — cannot verify the pinned source." >&2
+    exit 1
+fi
+
+ACTUAL_COMMERCE_REVISION=$(git -C "$COMMERCE_DIR" rev-parse HEAD)
+if [ "$ACTUAL_COMMERCE_REVISION" != "$EXPECTED_COMMERCE_REVISION" ]; then
+    echo "Commerce checkout is at $ACTUAL_COMMERCE_REVISION, expected $EXPECTED_COMMERCE_REVISION (.github/commerce-revision). Refusing to deploy." >&2
+    exit 1
+fi
+
+if [ -n "$(git -C "$COMMERCE_DIR" status --porcelain)" ]; then
+    echo "Commerce checkout at $COMMERCE_DIR has local changes. Refusing to deploy." >&2
+    exit 1
+fi
+
+echo "==> Installing Composer dependencies from composer.lock"
+composer install --prefer-dist --no-interaction --no-progress --ansi
 
 # Prefer the FPM build that matches the CLI PHP, unless one is forced.
 if [ -z "${PHP_FPM_SERVICE:-}" ]; then

@@ -221,6 +221,7 @@
                 <a href="{{ route('about') }}">About RA Media</a>
                 <a href="{{ route('about') }}#company-information">Kuala Lumpur office</a>
                 <a href="{{ route('privacy') }}">Privacy</a>
+                <a href="{{ route('signals.consent.show') }}">Analytics preferences</a>
                 <a href="{{ route('terms') }}">Terms</a>
             </div>
         </div>

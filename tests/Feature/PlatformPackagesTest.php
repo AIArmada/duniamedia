@@ -25,13 +25,13 @@ class PlatformPackagesTest extends TestCase
         $this->assertStringContainsString('/storage/', $product->getFirstMediaUrl('hero'));
     }
 
-    public function test_signals_tracker_renders_on_public_pages(): void
+    public function test_signals_tracker_is_absent_on_public_pages_without_consent(): void
     {
         $this->seed(SignalSeeder::class);
 
         $this->get('/')
             ->assertOk()
-            ->assertSee('data-signals-tracker', false);
+            ->assertDontSee('data-signals-tracker', false);
     }
 
     public function test_admin_access_requires_an_authorised_role(): void
