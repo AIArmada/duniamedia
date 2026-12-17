@@ -4,10 +4,13 @@
 # The vhost serves this working tree directly (nginx root = public/), so there
 # is nothing to copy. What does need to happen is:
 #
-#   1. Laravel caches (config/route/view/compiled) are cleared.
-#   2. PHP-FPM is reloaded so OPcache drops stale bytecode.
+#   1. Composer dependencies are installed from the committed lock
+#      (AIArmada path packages resolve from the sibling ../commerce
+#      checkout, exactly as in CI).
+#   2. Laravel caches (config/route/view/compiled) are cleared.
+#   3. PHP-FPM is reloaded so OPcache drops stale bytecode.
 #
-# Step 2 is not optional: /etc/php/8.6/fpm/php.ini sets
+# Step 3 is not optional: /etc/php/8.6/fpm/php.ini sets
 # opcache.validate_timestamps = 0, so edited PHP and compiled Blade views are
 # served from cache until the pool is reloaded. Clearing caches alone rewrites
 # the compiled view at the same path, which the cached Opcodes still shadow.
@@ -26,6 +29,9 @@ if [ ! -f artisan ]; then
     echo "No artisan file in $REPO_ROOT — not a Laravel root." >&2
     exit 1
 fi
+
+echo "==> Installing Composer dependencies from composer.lock"
+composer install --prefer-dist --no-interaction --no-progress --ansi
 
 # Prefer the FPM build that matches the CLI PHP, unless one is forced.
 if [ -z "${PHP_FPM_SERVICE:-}" ]; then
